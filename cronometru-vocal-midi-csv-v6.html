@@ -1,0 +1,1025 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cronometru Vocal MIDI / CSV & Cititor Lălăit (v6)</title>
+  <style>
+    :root {
+      --bg: #0f172a;
+      --card: #1e293b;
+      --panel: #0f172a;
+      --accent: #10b981;
+      --accent-hover: #059669;
+      --warn: #f59e0b;
+      --danger: #ef4444;
+      --blue: #3b82f6;
+      --purple: #8b5cf6;
+      --text: #f8fafc;
+      --muted: #94a3b8;
+      --border: #334155;
+    }
+    * { box-sizing: border-box; }
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      margin: 0;
+      padding: 1.25rem 1rem;
+      display: flex;
+      justify-content: center;
+    }
+    .container {
+      background: var(--card);
+      max-width: 980px;
+      width: 100%;
+      padding: 1.5rem;
+      border-radius: 14px;
+      border: 1px solid var(--border);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.35);
+    }
+    h1 { margin: 0 0 0.3rem 0; font-size: 1.38rem; }
+    .subtitle { color: var(--muted); margin: 0 0 1.1rem 0; font-size: 0.88rem; }
+    .display-box {
+      background: var(--panel);
+      border: 2px solid var(--border);
+      border-radius: 12px;
+      padding: 1.15rem 1rem;
+      text-align: center;
+      margin-bottom: 1.15rem;
+      transition: border-color 0.15s, background-color 0.15s;
+    }
+    .display-box.key-down {
+      border-color: var(--accent);
+      background: #06281e;
+    }
+    .display-box.key-up {
+      border-color: var(--warn);
+      background: #271b06;
+    }
+    .key-badge {
+      display: inline-block;
+      padding: 0.3rem 0.9rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      font-weight: 800;
+      letter-spacing: 0.05em;
+      text-transform: uppercase;
+      background: #334155;
+      color: #e2e8f0;
+      margin-bottom: 0.45rem;
+    }
+    .display-box.key-down .key-badge { background: var(--accent); color: #022c22; }
+    .display-box.key-up .key-badge { background: var(--warn); color: #271b06; }
+    .current-word {
+      font-size: 2.3rem;
+      font-weight: 800;
+      color: var(--accent);
+      word-break: break-all;
+      min-height: 2.8rem;
+    }
+    .display-box.key-up .current-word { color: var(--warn); }
+    .current-meta {
+      color: var(--muted);
+      font-size: 0.88rem;
+      margin-top: 0.35rem;
+    }
+    .box {
+      background: var(--panel);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 0.9rem;
+      margin-bottom: 1rem;
+    }
+    .grid-2 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(290px, 1fr));
+      gap: 1rem;
+    }
+    .grid-3 {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 1rem;
+    }
+    label {
+      display: block;
+      font-size: 0.75rem;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--muted);
+      font-weight: 700;
+      margin-bottom: 0.4rem;
+    }
+    textarea, input[type="number"], input[type="file"], select {
+      width: 100%;
+      background: #1e293b;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 0.5rem 0.65rem;
+      font-size: 0.9rem;
+      font-family: inherit;
+    }
+    textarea { height: 76px; resize: vertical; }
+    input[type="range"] { width: 100%; margin-top: 0.45rem; }
+    .mini-btns {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin-top: 0.55rem;
+    }
+    .mini-btn {
+      background: #334155;
+      color: var(--text);
+      border: 1px solid #475569;
+      border-radius: 6px;
+      padding: 0.3rem 0.6rem;
+      font-size: 0.78rem;
+      cursor: pointer;
+    }
+    .mini-btn:hover { background: #475569; }
+    .mini-btn.pause { border-color: #b45309; color: #fde68a; }
+    .actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.65rem;
+      margin-bottom: 1rem;
+    }
+    .btn {
+      border: none;
+      padding: 0.65rem 1.2rem;
+      border-radius: 8px;
+      font-weight: 700;
+      font-size: 0.9rem;
+      cursor: pointer;
+      color: white;
+    }
+    .btn-start { background: var(--accent); }
+    .btn-start:hover { background: var(--accent-hover); }
+    .btn-stop { background: var(--danger); }
+    .btn-stop:hover { background: #dc2626; }
+    .btn-test { background: var(--blue); }
+    .btn-test:hover { background: #2563eb; }
+    .btn-export { background: var(--purple); }
+    .btn-export:hover { background: #7c3aed; }
+    .seq-row {
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      margin-bottom: 0.55rem;
+    }
+    .seq-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 0.3rem;
+      font-size: 0.75rem;
+      color: var(--muted);
+      font-weight: 700;
+      text-transform: uppercase;
+    }
+    .seq-items {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      font-size: 0.85rem;
+    }
+    .chip {
+      background: #1e293b;
+      border: 1px solid #334155;
+      padding: 0.18rem 0.45rem;
+      border-radius: 5px;
+      color: #e2e8f0;
+    }
+    .chip.pause-chip { border-color: #92400e; color: #fcd34d; }
+    .chip.active {
+      background: var(--accent);
+      color: #022c22;
+      border-color: var(--accent);
+      font-weight: 800;
+    }
+    .chip.pause-chip.active {
+      background: var(--warn);
+      color: #271b06;
+      border-color: var(--warn);
+    }
+    .check-row {
+      display: flex;
+      align-items: center;
+      gap: 0.45rem;
+      margin-top: 0.55rem;
+      font-size: 0.85rem;
+      color: var(--text);
+      text-transform: none;
+    }
+    .status-bar {
+      padding: 0.65rem 0.85rem;
+      background: #0b1120;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.84rem;
+      color: #cbd5e1;
+    }
+  </style>
+</head>
+<body>
+<div class="container">
+  <h1>Cronometru Vocal MIDI / CSV & Cititor Lălăit (v6)</h1>
+  <p class="subtitle">Etalon: 1 grup de 2 litere = 120 ticăituri | Pătrime (8 litere: raaaaaaa) = 480 ticăituri | Notă întreagă (32 litere) = 1920 ticăituri | Pauză 00 lălăită sonor (ra...)</p>
+
+  <div class="display-box" id="displayBox">
+    <div class="key-badge" id="keyBadge">PREGĂTIT</div>
+    <div class="current-word" id="wordDisplay">raaaaaaa</div>
+    <div class="current-meta" id="metaDisplay">Pas: - | Notă: - | Ticăituri: 480 | Durată: 600 ms</div>
+  </div>
+
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.5rem;">
+      <strong style="font-size:0.88rem;color:#e2e8f0;">Import Partitură (.mid sau .csv / .tsv) &rarr; Generare Automată Șiruri</strong>
+      <span id="fileInfo" style="font-size:0.8rem;color:var(--muted);">Niciun fișier încărcat</span>
+    </div>
+    <div class="grid-3">
+      <div>
+        <label for="fileInput">Alege fișier .MID / .CSV</label>
+        <input type="file" id="fileInput" accept=".mid,.midi,.csv,.tsv,.txt">
+      </div>
+      <div>
+        <label for="trackSelect">Pistă MIDI (Track)</label>
+        <select id="trackSelect">
+          <option value="all">Toate pistele (combinat)</option>
+        </select>
+      </div>
+      <div>
+        <label for="quantSelect">Cuantizare (Ticăituri minime)</label>
+        <select id="quantSelect">
+          <option value="120" selected>120 ticăituri (Șaisprezecime)</option>
+          <option value="240">240 ticăituri (Optime)</option>
+          <option value="480">480 ticăituri (Pătrime)</option>
+        </select>
+      </div>
+    </div>
+    <div class="mini-btns" style="margin-top:0.65rem;">
+      <button type="button" class="btn btn-test" style="padding:0.45rem 0.9rem;font-size:0.82rem;" id="parseBtn">Generează din fișier</button>
+    </div>
+  </div>
+
+  <div class="grid-2">
+    <div class="box">
+      <label for="notesInput">1. Șir Note MIDI / Nume (00 = Pauză)</label>
+      <textarea id="notesInput">60, 00, 64, 00, 67, 00, 72</textarea>
+      <div class="mini-btns">
+        <button type="button" class="mini-btn" onclick="appendPair('60', 'ra')">+ Notă 120 (ra)</button>
+        <button type="button" class="mini-btn" onclick="appendPair('64', 'raaa')">+ Notă 240 (raaa)</button>
+        <button type="button" class="mini-btn" onclick="appendPair('67', 'raaaaaaa')">+ Notă 480 (raaaaaaa)</button>
+        <button type="button" class="mini-btn pause" onclick="appendPair('00', 'ra')">+ Pauză 00 120 (ra)</button>
+        <button type="button" class="mini-btn pause" onclick="appendPair('00', 'raaa')">+ Pauză 00 240 (raaa)</button>
+        <button type="button" class="mini-btn pause" onclick="appendPair('00', 'raaaaaaa')">+ Pauză 00 480 (raaaaaaa)</button>
+      </div>
+    </div>
+
+    <div class="box">
+      <label for="wordsInput">2. Șir Lălăire (ra, raaa, raaaaaaa...)</label>
+      <textarea id="wordsInput">raaaaaaa, raaa, raaa, raaa, raaaaaaa, raaaaaaa, raaaaaaa</textarea>
+      <div class="mini-btns">
+        <button type="button" class="mini-btn" onclick="loadDefaultExample()">Încarcă Exemplu Standard</button>
+        <button type="button" class="mini-btn" onclick="clearInputs()">Golește</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid-3">
+    <div class="box">
+      <label for="bpmInput">Tempou de bază (BPM): <span id="bpmLabel">100</span></label>
+      <input type="number" id="bpmInput" value="100" min="10" max="320" step="1">
+      <input type="range" id="bpmSlider" value="100" min="10" max="320" step="1">
+      <label class="check-row"><input type="checkbox" id="loopCheck" checked> Repetă în buclă (Loop)</label>
+    </div>
+
+    <div class="box">
+      <label for="pauseNoteInput">Notă referință pentru pauza 00 (MIDI)</label>
+      <input type="number" id="pauseNoteInput" value="48" min="24" max="84" step="1">
+      <label class="check-row"><input type="checkbox" id="clickCheck" checked> Clic discret la schimbare pas</label>
+    </div>
+
+    <div class="box">
+      <label for="timbreSelect">Timbru Vocoder (Voce Unică)</label>
+      <select id="timbreSelect">
+        <option value="sawtooth" selected>Vocoder Cald (Natural)</option>
+        <option value="triangle">Cor Suav (Catifelat)</option>
+        <option value="square">Robotic Clar (Retro)</option>
+      </select>
+      <label for="warmthSlider" style="margin-top:0.55rem;">Căldură glas: <span id="warmthLabel">2400</span> Hz</label>
+      <input type="range" id="warmthSlider" value="2400" min="1200" max="4200" step="100">
+    </div>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn btn-start" id="startBtn">▶ Pornește</button>
+    <button type="button" class="btn btn-stop" id="stopBtn">■ Oprește</button>
+    <button type="button" class="btn btn-test" id="testBtn">Test Sunet (ra, raaa, raaaaaaa)</button>
+    <button type="button" class="btn btn-export" id="exportBtn">Exportă Șirurile în CSV</button>
+  </div>
+
+  <div class="box">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:0.65rem;">
+      <strong style="font-size:0.88rem;color:#e2e8f0;">Șiruri Sincronizate de Cronometrare Vocală</strong>
+      <span id="totalsLabel" style="font-size:0.82rem;color:var(--accent);font-weight:700;">Total: 0 ticăituri | 0 ms</span>
+    </div>
+
+    <div class="seq-row">
+      <div class="seq-head">
+        <span>1. Șir Numere de Ticăituri (120 = 2 litere | 480 = pătrime)</span>
+        <button type="button" class="mini-btn" onclick="copySequence('ticks')">Copiază</button>
+      </div>
+      <div class="seq-items" id="seqTicks"></div>
+    </div>
+
+    <div class="seq-row">
+      <div class="seq-head">
+        <span>2. Șir Numere de Milisecunde (ms)</span>
+        <button type="button" class="mini-btn" onclick="copySequence('ms')">Copiază</button>
+      </div>
+      <div class="seq-items" id="seqMs"></div>
+    </div>
+
+    <div class="seq-row">
+      <div class="seq-head">
+        <span>3. Șir Numere MIDI ale Notelor (00 = Pauză)</span>
+        <button type="button" class="mini-btn" onclick="copySequence('midi')">Copiază</button>
+      </div>
+      <div class="seq-items" id="seqMidi"></div>
+    </div>
+
+    <div class="seq-row">
+      <div class="seq-head">
+        <span>4. Șir Cuvinte / Lălăire (ra, raaa, raaaaaaa...)</span>
+        <button type="button" class="mini-btn" onclick="copySequence('words')">Copiază</button>
+      </div>
+      <div class="seq-items" id="seqWords"></div>
+    </div>
+
+    <div class="seq-row" style="margin-bottom:0;">
+      <div class="seq-head">
+        <span>5. Șir Silabe / Grupuri de câte 2 litere</span>
+        <button type="button" class="mini-btn" onclick="copySequence('syllables')">Copiază</button>
+      </div>
+      <div class="seq-items" id="seqSyllables"></div>
+    </div>
+  </div>
+
+  <div class="status-bar" id="statusBar">Se inițializează...</div>
+</div>
+
+<script>
+  var audioCtx = null;
+  var isRunning = false;
+  var timerId = null;
+  var currentStep = 0;
+  var computedSteps = [];
+  var loadedFileBuffer = null;
+  var loadedFileText = null;
+  var loadedFileName = '';
+
+  var NL = String.fromCharCode(10);
+  var CR = String.fromCharCode(13);
+  var TAB = String.fromCharCode(9);
+
+  var statusBar = document.getElementById('statusBar');
+  var displayBox = document.getElementById('displayBox');
+  var keyBadge = document.getElementById('keyBadge');
+  var wordDisplay = document.getElementById('wordDisplay');
+  var metaDisplay = document.getElementById('metaDisplay');
+  var bpmInput = document.getElementById('bpmInput');
+  var bpmSlider = document.getElementById('bpmSlider');
+  var warmthSlider = document.getElementById('warmthSlider');
+
+  function splitCleanTokens(str) {
+    var out = [];
+    var cur = '';
+    var s = String(str || '');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch === ',' || ch === ';' || ch === ' ' || ch === NL || ch === CR || ch === TAB) {
+        if (cur.length > 0) {
+          out.push(cur);
+          cur = '';
+        }
+      } else {
+        cur += ch;
+      }
+    }
+    if (cur.length > 0) out.push(cur);
+    return out;
+  }
+
+  function cleanLettersOnly(word) {
+    var out = '';
+    var s = String(word || '');
+    for (var i = 0; i < s.length; i++) {
+      var ch = s.charAt(i);
+      if (ch !== '-' && ch !== '_' && ch !== '.') {
+        out += ch;
+      }
+    }
+    return out;
+  }
+
+  function makeDigrams(word) {
+    var clean = cleanLettersOnly(word);
+    var groups = [];
+    for (var i = 0; i < clean.length; i += 2) {
+      groups.push(clean.slice(i, i + 2));
+    }
+    if (groups.length === 0) groups.push('ra');
+    return groups;
+  }
+
+  function parseNoteToken(tok) {
+    var t = String(tok || '').trim().toUpperCase();
+    if (t === '00' || t === '0' || t === 'PAUZA' || t === 'REST' || t === '-') {
+      return { isPause: true, midi: 0, label: '00' };
+    }
+    var asNum = Number(t);
+    if (!isNaN(asNum) && asNum >= 12 && asNum <= 127) {
+      var m = Math.round(asNum);
+      return { isPause: false, midi: m, label: String(m) };
+    }
+    var map = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+    if (t.length >= 2 && map.hasOwnProperty(t.charAt(0))) {
+      var semi = map[t.charAt(0)];
+      var idx = 1;
+      if (t.charAt(1) === '#') { semi += 1; idx = 2; }
+      else if (t.charAt(1) === 'B') { semi -= 1; idx = 2; }
+      var oct = parseInt(t.slice(idx), 10);
+      if (!isNaN(oct)) {
+        var midiVal = (oct + 1) * 12 + semi;
+        return { isPause: false, midi: midiVal, label: String(midiVal) + ' (' + t + ')' };
+      }
+    }
+    return { isPause: false, midi: 60, label: '60' };
+  }
+
+  function midiToFreq(midi) {
+    return 440 * Math.pow(2, (midi - 69) / 12);
+  }
+
+  function ticksToLalait(ticks) {
+    var groups = Math.max(1, Math.round(ticks / 120));
+    var totalLetters = groups * 2;
+    var res = 'ra';
+    while (res.length < totalLetters) {
+      res += 'a';
+    }
+    return res;
+  }
+
+  function recomputeAll() {
+    var noteTokens = splitCleanTokens(document.getElementById('notesInput').value);
+    var wordTokens = splitCleanTokens(document.getElementById('wordsInput').value);
+    var bpm = Math.max(10, Math.min(320, Number(bpmInput.value) || 100));
+    var msPerTick = 60000 / (bpm * 480);
+
+    var count = Math.max(noteTokens.length, wordTokens.length);
+    computedSteps = [];
+    var totalTicks = 0;
+    var totalMs = 0;
+
+    for (var i = 0; i < count; i++) {
+      var nTok = noteTokens[i % Math.max(1, noteTokens.length)] || '60';
+      var wTok = wordTokens[i % Math.max(1, wordTokens.length)] || 'raaaaaaa';
+      var noteInfo = parseNoteToken(nTok);
+      var digrams = makeDigrams(wTok);
+      var ticks = digrams.length * 120;
+      var ms = Math.round(ticks * msPerTick);
+      totalTicks += ticks;
+      totalMs += ms;
+
+      computedSteps.push({
+        index: i,
+        noteInfo: noteInfo,
+        word: wTok,
+        digrams: digrams,
+        ticks: ticks,
+        ms: ms
+      });
+    }
+
+    document.getElementById('totalsLabel').textContent = 'Total: ' + totalTicks + ' ticăituri | ' + totalMs + ' ms';
+    renderSequences(-1);
+  }
+
+  function renderSequences(activeIdx) {
+    var elTicks = document.getElementById('seqTicks');
+    var elMs = document.getElementById('seqMs');
+    var elMidi = document.getElementById('seqMidi');
+    var elWords = document.getElementById('seqWords');
+    var elSyll = document.getElementById('seqSyllables');
+
+    elTicks.innerHTML = '';
+    elMs.innerHTML = '';
+    elMidi.innerHTML = '';
+    elWords.innerHTML = '';
+    elSyll.innerHTML = '';
+
+    for (var i = 0; i < computedSteps.length; i++) {
+      var st = computedSteps[i];
+      var cls = 'chip' + (st.noteInfo.isPause ? ' pause-chip' : '') + (i === activeIdx ? ' active' : '');
+
+      var c1 = document.createElement('span'); c1.className = cls; c1.textContent = st.ticks; elTicks.appendChild(c1);
+      var c2 = document.createElement('span'); c2.className = cls; c2.textContent = st.ms; elMs.appendChild(c2);
+      var c3 = document.createElement('span'); c3.className = cls; c3.textContent = st.noteInfo.label; elMidi.appendChild(c3);
+      var c4 = document.createElement('span'); c4.className = cls; c4.textContent = st.word; elWords.appendChild(c4);
+      var c5 = document.createElement('span'); c5.className = cls; c5.textContent = st.digrams.join('-'); elSyll.appendChild(c5);
+    }
+  }
+
+  function ensureAudio() {
+    if (!audioCtx) {
+      var Ctx = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new Ctx();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+  }
+
+  function getVowelFormants(word) {
+    var w = cleanLettersOnly(word).toLowerCase();
+    for (var i = 0; i < w.length; i++) {
+      var ch = w.charAt(i);
+      if (ch === 'a') return [750, 1250, 2600];
+      if (ch === 'e') return [480, 1950, 2700];
+      if (ch === 'i') return [280, 2250, 3000];
+      if (ch === 'o') return [450, 850, 2550];
+      if (ch === 'u') return [300, 820, 2450];
+      if (ch === 'ă' || ch === 'â' || ch === 'î') return [500, 1450, 2550];
+    }
+    return [750, 1250, 2600];
+  }
+
+  function playVocoderStep(word, midiNote, durationSec, isPause) {
+    ensureAudio();
+    var now = audioCtx.currentTime;
+    var timbre = document.getElementById('timbreSelect').value;
+    var warmth = Number(warmthSlider.value) || 2400;
+    var playClick = document.getElementById('clickCheck').checked;
+
+    if (playClick) {
+      var clickOsc = audioCtx.createOscillator();
+      var clickGain = audioCtx.createGain();
+      clickOsc.type = 'sine';
+      clickOsc.frequency.setValueAtTime(isPause ? 850 : 1250, now);
+      clickGain.gain.setValueAtTime(0.16, now);
+      clickGain.gain.exponentialRampToValueAtTime(0.001, now + 0.035);
+      clickOsc.connect(clickGain);
+      clickGain.connect(audioCtx.destination);
+      clickOsc.start(now);
+      clickOsc.stop(now + 0.04);
+    }
+
+    var clean = cleanLettersOnly(word).toLowerCase();
+    var firstChar = clean.charAt(0);
+    if (firstChar && 'aeiouăâî'.indexOf(firstChar) === -1) {
+      var bufLen = Math.floor(audioCtx.sampleRate * 0.025);
+      var buf = audioCtx.createBuffer(1, bufLen, audioCtx.sampleRate);
+      var data = buf.getChannelData(0);
+      for (var k = 0; k < bufLen; k++) data[k] = Math.random() * 2 - 1;
+      var noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+      var bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 2200;
+      var nGain = audioCtx.createGain();
+      nGain.gain.setValueAtTime(isPause ? 0.09 : 0.14, now);
+      nGain.gain.exponentialRampToValueAtTime(0.001, now + 0.025);
+      noise.connect(bp);
+      bp.connect(nGain);
+      nGain.connect(audioCtx.destination);
+      noise.start(now);
+    }
+
+    var sustain = Math.max(0.06, durationSec * 0.92);
+    var freq = midiToFreq(midiNote);
+    var osc = audioCtx.createOscillator();
+    osc.type = timbre;
+    osc.frequency.setValueAtTime(freq, now);
+
+    var lp = audioCtx.createBiquadFilter();
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(warmth, now);
+
+    var forms = getVowelFormants(word);
+    var f1 = audioCtx.createBiquadFilter(); f1.type = 'bandpass'; f1.frequency.value = forms[0]; f1.Q.value = 3.8;
+    var f2 = audioCtx.createBiquadFilter(); f2.type = 'bandpass'; f2.frequency.value = forms[1]; f2.Q.value = 4.2;
+    var f3 = audioCtx.createBiquadFilter(); f3.type = 'bandpass'; f3.frequency.value = forms[2]; f3.Q.value = 4.5;
+
+    var env = audioCtx.createGain();
+    var peak = isPause ? 0.28 : 0.44;
+    env.gain.setValueAtTime(0.001, now);
+    env.gain.linearRampToValueAtTime(peak, now + 0.02);
+    env.gain.setValueAtTime(peak * 0.9, now + sustain * 0.8);
+    env.gain.exponentialRampToValueAtTime(0.001, now + sustain);
+
+    osc.connect(lp);
+    lp.connect(f1); lp.connect(f2); lp.connect(f3);
+    f1.connect(env); f2.connect(env); f3.connect(env);
+    env.connect(audioCtx.destination);
+
+    osc.start(now);
+    osc.stop(now + sustain + 0.02);
+  }
+
+  function runStep() {
+    if (!isRunning) return;
+    if (computedSteps.length === 0) {
+      stopSequencer();
+      return;
+    }
+    if (currentStep >= computedSteps.length) {
+      if (document.getElementById('loopCheck').checked) {
+        currentStep = 0;
+      } else {
+        stopSequencer();
+        statusBar.textContent = 'Status: Secvență finalizată.';
+        return;
+      }
+    }
+
+    var st = computedSteps[currentStep];
+    var pauseMidi = Number(document.getElementById('pauseNoteInput').value) || 48;
+    var playMidi = st.noteInfo.isPause ? pauseMidi : st.noteInfo.midi;
+
+    displayBox.className = 'display-box ' + (st.noteInfo.isPause ? 'key-up' : 'key-down');
+    keyBadge.textContent = st.noteInfo.isPause ? 'NU APĂSA CLAPA (PAUZĂ 00 — LĂLĂIEȘTE)' : 'APASĂ CLAPA';
+    wordDisplay.textContent = st.word;
+    metaDisplay.textContent = 'Pas: ' + (currentStep + 1) + '/' + computedSteps.length +
+      ' | Notă: ' + st.noteInfo.label +
+      ' | Silabe: [' + st.digrams.join('-') + ']' +
+      ' | Ticăituri: ' + st.ticks +
+      ' | Durată: ' + st.ms + ' ms';
+
+    renderSequences(currentStep);
+    playVocoderStep(st.word, playMidi, st.ms / 1000, st.noteInfo.isPause);
+
+    currentStep++;
+    timerId = setTimeout(runStep, st.ms);
+  }
+
+  function startSequencer() {
+    stopSequencer();
+    recomputeAll();
+    if (computedSteps.length === 0) return;
+    ensureAudio();
+    isRunning = true;
+    currentStep = 0;
+    statusBar.textContent = 'Status: Redare activă la ' + bpmInput.value + ' BPM.';
+    runStep();
+  }
+
+  function stopSequencer() {
+    isRunning = false;
+    if (timerId) clearTimeout(timerId);
+    timerId = null;
+    displayBox.className = 'display-box';
+    keyBadge.textContent = 'OPRIT';
+    renderSequences(-1);
+    statusBar.textContent = 'Status: Oprit.';
+  }
+
+  function appendPair(noteStr, wordStr) {
+    var nEl = document.getElementById('notesInput');
+    var wEl = document.getElementById('wordsInput');
+    nEl.value = nEl.value.trim() ? (nEl.value.trim() + ', ' + noteStr) : noteStr;
+    wEl.value = wEl.value.trim() ? (wEl.value.trim() + ', ' + wordStr) : wordStr;
+    recomputeAll();
+  }
+
+  function loadDefaultExample() {
+    document.getElementById('notesInput').value = '60, 00, 64, 00, 67, 00, 72';
+    document.getElementById('wordsInput').value = 'raaaaaaa, raaa, raaa, raaa, raaaaaaa, raaaaaaa, raaaaaaa';
+    recomputeAll();
+  }
+
+  function clearInputs() {
+    document.getElementById('notesInput').value = '';
+    document.getElementById('wordsInput').value = '';
+    recomputeAll();
+  }
+
+  function copySequence(type) {
+    var vals = [];
+    for (var i = 0; i < computedSteps.length; i++) {
+      var st = computedSteps[i];
+      if (type === 'ticks') vals.push(st.ticks);
+      else if (type === 'ms') vals.push(st.ms);
+      else if (type === 'midi') vals.push(st.noteInfo.isPause ? '00' : st.noteInfo.midi);
+      else if (type === 'words') vals.push(st.word);
+      else if (type === 'syllables') vals.push(st.digrams.join('-'));
+    }
+    var text = vals.join(', ');
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text);
+    }
+    statusBar.textContent = 'Status: Șir copiat (' + vals.length + ' elemente).';
+  }
+
+  function exportCsv() {
+    recomputeAll();
+    var lines = ['Pas,Note_MIDI,Cuvant_Lalait,Silabe_2_Litere,Ticks,Milisecunde'];
+    for (var i = 0; i < computedSteps.length; i++) {
+      var st = computedSteps[i];
+      var mVal = st.noteInfo.isPause ? '00' : String(st.noteInfo.midi);
+      lines.push((i + 1) + ',' + mVal + ',' + st.word + ',' + st.digrams.join('-') + ',' + st.ticks + ',' + st.ms);
+    }
+    var blob = new Blob([lines.join(NL)], { type: 'text/csv;charset=utf-8;' });
+    var url = URL.createObjectURL(blob);
+    var a = document.createElement('a');
+    a.href = url;
+    a.download = 'cronometru-vocal-siruri.csv';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    statusBar.textContent = 'Status: Fișierul cronometru-vocal-siruri.csv a fost descărcat.';
+  }
+
+  // Parser binar MIDI standard (SMF 0 / 1)
+  function readVarLen(bytes, state) {
+    var val = 0;
+    while (state.pos < bytes.length) {
+      var b = bytes[state.pos++];
+      val = (val << 7) | (b & 0x7F);
+      if ((b & 0x80) === 0) break;
+    }
+    return val;
+  }
+
+  function parseMidiBinary(buffer) {
+    var bytes = new Uint8Array(buffer);
+    if (bytes.length < 14) throw new Error('Fișier MIDI prea scurt.');
+    var header = String.fromCharCode(bytes[0], bytes[1], bytes[2], bytes[3]);
+    if (header !== 'MThd') throw new Error('Antet MIDI invalid (lipsește MThd).');
+
+    var numTracks = (bytes[10] << 8) | bytes[11];
+    var division = (bytes[12] << 8) | bytes[13];
+    var ppq = (division & 0x8000) ? 480 : division;
+    if (!ppq || ppq <= 0) ppq = 480;
+
+    var pos = 8 + ((bytes[4] << 24) | (bytes[5] << 16) | (bytes[6] << 8) | bytes[7]);
+    var tracks = [];
+
+    for (var t = 0; t < numTracks && pos + 8 <= bytes.length; t++) {
+      var chunkType = String.fromCharCode(bytes[pos], bytes[pos + 1], bytes[pos + 2], bytes[pos + 3]);
+      var chunkLen = ((bytes[pos + 4] << 24) | (bytes[pos + 5] << 16) | (bytes[pos + 6] << 8) | bytes[pos + 7]) >>> 0;
+      pos += 8;
+      var endPos = Math.min(bytes.length, pos + chunkLen);
+
+      if (chunkType === 'MTrk') {
+        var state = { pos: pos };
+        var absTick = 0;
+        var runningStatus = 0;
+        var activeNotes = {};
+        var notes = [];
+        var trackName = 'Pista ' + (t + 1);
+
+        while (state.pos < endPos) {
+          var delta = readVarLen(bytes, state);
+          absTick += delta;
+          if (state.pos >= endPos) break;
+
+          var statusByte = bytes[state.pos];
+          if (statusByte >= 0x80) {
+            state.pos++;
+            if (statusByte < 0xF0) runningStatus = statusByte;
+          } else {
+            statusByte = runningStatus;
+          }
+
+          var type = statusByte & 0xF0;
+          if (type === 0x90 || type === 0x80) {
+            var noteNum = bytes[state.pos++];
+            var vel = bytes[state.pos++];
+            var isNoteOn = (type === 0x90 && vel > 0);
+            if (isNoteOn) {
+              if (!activeNotes[noteNum]) activeNotes[noteNum] = [];
+              activeNotes[noteNum].push(absTick);
+            } else if (activeNotes[noteNum] && activeNotes[noteNum].length > 0) {
+              var startT = activeNotes[noteNum].shift();
+              var durT = Math.max(1, absTick - startT);
+              notes.push({ start: startT, end: absTick, duration: durT, midi: noteNum });
+            }
+          } else if (type === 0xA0 || type === 0xB0 || type === 0xE0) {
+            state.pos += 2;
+          } else if (type === 0xC0 || type === 0xD0) {
+            state.pos += 1;
+          } else if (statusByte === 0xFF) {
+            var metaType = bytes[state.pos++];
+            var metaLen = readVarLen(bytes, state);
+            if (metaType === 0x03 && metaLen > 0) {
+              var nm = '';
+              for (var c = 0; c < metaLen && state.pos + c < endPos; c++) {
+                nm += String.fromCharCode(bytes[state.pos + c]);
+              }
+              if (nm.trim()) trackName = 'Pista ' + (t + 1) + ' (' + nm.trim() + ')';
+            }
+            state.pos += metaLen;
+          } else if (statusByte === 0xF0 || statusByte === 0xF7) {
+            var sysLen = readVarLen(bytes, state);
+            state.pos += sysLen;
+          } else {
+            state.pos++;
+          }
+        }
+        tracks.push({ index: t, name: trackName, notes: notes });
+      }
+      pos = endPos;
+    }
+
+    return { ppq: ppq, tracks: tracks };
+  }
+
+  function applyImportedMidi(parsed) {
+    var trackSel = document.getElementById('trackSelect').value;
+    var quant = Number(document.getElementById('quantSelect').value) || 120;
+    var scale = 480 / parsed.ppq;
+    var rawNotes = [];
+
+    for (var i = 0; i < parsed.tracks.length; i++) {
+      if (trackSel === 'all' || String(parsed.tracks[i].index) === trackSel) {
+        for (var j = 0; j < parsed.tracks[i].notes.length; j++) {
+          var n = parsed.tracks[i].notes[j];
+          rawNotes.push({
+            start: Math.round((n.start * scale) / quant) * quant,
+            duration: Math.max(quant, Math.round((n.duration * scale) / quant) * quant),
+            midi: n.midi
+          });
+        }
+      }
+    }
+
+    if (rawNotes.length === 0) {
+      statusBar.textContent = 'Status: Pista selectată nu conține note MIDI.';
+      return;
+    }
+
+    rawNotes.sort(function(a, b) {
+      if (a.start !== b.start) return a.start - b.start;
+      return b.midi - a.midi;
+    });
+
+    // Păstrăm melodia principală (nota cea mai înaltă la atacuri simultane) și inserăm pauze 00
+    var mono = [];
+    for (var k = 0; k < rawNotes.length; k++) {
+      var cur = rawNotes[k];
+      if (mono.length === 0 || cur.start > mono[mono.length - 1].start) {
+        mono.push(cur);
+      }
+    }
+
+    var outNotes = [];
+    var outWords = [];
+    var cursor = 0;
+
+    for (var m = 0; m < mono.length; m++) {
+      var item = mono[m];
+      if (item.start > cursor) {
+        var gap = Math.round((item.start - cursor) / quant) * quant;
+        if (gap >= quant) {
+          outNotes.push('00');
+          outWords.push(ticksToLalait(gap));
+        }
+      }
+      outNotes.push(String(item.midi));
+      outWords.push(ticksToLalait(item.duration));
+      cursor = item.start + item.duration;
+    }
+
+    document.getElementById('notesInput').value = outNotes.join(', ');
+    document.getElementById('wordsInput').value = outWords.join(', ');
+    recomputeAll();
+    statusBar.textContent = 'Status: Import MIDI reușit (' + outNotes.length + ' pași generați din ' + loadedFileName + ').';
+  }
+
+  function applyImportedCsv(text) {
+    var rawLines = text.split(NL);
+    var outNotes = [];
+    var outWords = [];
+
+    for (var i = 0; i < rawLines.length; i++) {
+      var line = rawLines[i].trim();
+      if (!line) continue;
+      var sep = line.indexOf(TAB) !== -1 ? TAB : (line.indexOf(';') !== -1 ? ';' : ',');
+      var cols = line.split(sep);
+      if (cols.length >= 6 && !isNaN(Number(cols[0].trim()))) {
+        var midiVal = cols[1].trim();
+        var wordVal = cols[2].trim();
+        if (midiVal && wordVal) {
+          outNotes.push(midiVal);
+          outWords.push(wordVal);
+        }
+      }
+    }
+
+    if (outNotes.length > 0) {
+      document.getElementById('notesInput').value = outNotes.join(', ');
+      document.getElementById('wordsInput').value = outWords.join(', ');
+      recomputeAll();
+      statusBar.textContent = 'Status: Import CSV reușit (' + outNotes.length + ' pași din ' + loadedFileName + ').';
+    } else {
+      statusBar.textContent = 'Status: Nu s-au găsit rânduri valide în fișierul text/CSV.';
+    }
+  }
+
+  function handleFileImport() {
+    if (!loadedFileBuffer && !loadedFileText) {
+      statusBar.textContent = 'Status: Alege mai întâi un fișier .mid sau .csv.';
+      return;
+    }
+    try {
+      var lower = loadedFileName.toLowerCase();
+      if (lower.endsWith('.mid') || lower.endsWith('.midi')) {
+        var parsed = parseMidiBinary(loadedFileBuffer);
+        var sel = document.getElementById('trackSelect');
+        if (sel.options.length <= 1) {
+          for (var i = 0; i < parsed.tracks.length; i++) {
+            var opt = document.createElement('option');
+            opt.value = String(parsed.tracks[i].index);
+            opt.textContent = parsed.tracks[i].name + ' (' + parsed.tracks[i].notes.length + ' note)';
+            sel.appendChild(opt);
+          }
+        }
+        applyImportedMidi(parsed);
+      } else {
+        applyImportedCsv(loadedFileText);
+      }
+    } catch (err) {
+      statusBar.textContent = 'Eroare la citirea fișierului: ' + err.message;
+    }
+  }
+
+  document.getElementById('fileInput').addEventListener('change', function(e) {
+    var file = e.target.files[0];
+    if (!file) return;
+    loadedFileName = file.name;
+    document.getElementById('fileInfo').textContent = 'Încărcat: ' + file.name;
+    var sel = document.getElementById('trackSelect');
+    sel.innerHTML = '<option value="all">Toate pistele (combinat)</option>';
+
+    var reader = new FileReader();
+    reader.onload = function(ev) {
+      if (file.name.toLowerCase().endsWith('.mid') || file.name.toLowerCase().endsWith('.midi')) {
+        loadedFileBuffer = ev.target.result;
+        loadedFileText = null;
+      } else {
+        loadedFileText = ev.target.result;
+        loadedFileBuffer = null;
+      }
+      handleFileImport();
+    };
+    if (file.name.toLowerCase().endsWith('.mid') || file.name.toLowerCase().endsWith('.midi')) {
+      reader.readAsArrayBuffer(file);
+    } else {
+      reader.readAsText(file);
+    }
+  });
+
+  document.getElementById('parseBtn').addEventListener('click', handleFileImport);
+  document.getElementById('trackSelect').addEventListener('change', handleFileImport);
+  document.getElementById('quantSelect').addEventListener('change', handleFileImport);
+
+  bpmInput.addEventListener('input', function() {
+    bpmSlider.value = bpmInput.value;
+    document.getElementById('bpmLabel').textContent = bpmInput.value;
+    recomputeAll();
+  });
+  bpmSlider.addEventListener('input', function() {
+    bpmInput.value = bpmSlider.value;
+    document.getElementById('bpmLabel').textContent = bpmSlider.value;
+    recomputeAll();
+  });
+  warmthSlider.addEventListener('input', function() {
+    document.getElementById('warmthLabel').textContent = warmthSlider.value;
+  });
+
+  document.getElementById('notesInput').addEventListener('input', recomputeAll);
+  document.getElementById('wordsInput').addEventListener('input', recomputeAll);
+
+  document.getElementById('startBtn').addEventListener('click', startSequencer);
+  document.getElementById('stopBtn').addEventListener('click', stopSequencer);
+  document.getElementById('exportBtn').addEventListener('click', exportCsv);
+  document.getElementById('testBtn').addEventListener('click', function() {
+    ensureAudio();
+    playVocoderStep('ra', 60, 0.25, false);
+    setTimeout(function() { playVocoderStep('raaa', 64, 0.45, false); }, 280);
+    setTimeout(function() { playVocoderStep('raaa', 48, 0.45, true); }, 780);
+    setTimeout(function() { playVocoderStep('raaaaaaa', 67, 0.85, false); }, 1280);
+    statusBar.textContent = 'Status: Test sunet (ra, raaa, pauză 00 raaa, raaaaaaa) trimis către placa de sunet.';
+  });
+
+  recomputeAll();
+  statusBar.textContent = 'Status: Script activ și verificat! Poți încărca .mid/.csv sau apăsa „Pornește”.';
+</script>
+</body>
+</html>
