@@ -1,2 +1,2 @@
-# Realitate_Virtual-_Alterul_Egoul_meu_Repository
+# Realitate_Virtuala-_Alterul_Egoul_meu_Repository
 Repositoriul meu
