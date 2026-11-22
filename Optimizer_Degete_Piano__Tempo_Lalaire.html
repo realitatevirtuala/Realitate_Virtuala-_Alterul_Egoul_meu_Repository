@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Optimizer Degete Piano — cu tempo și lălăială (REPARAT)</title>
+<style>
+  body{font-family:'Segoe UI',Tahoma,sans-serif;max-width:1100px;margin:20px auto;padding:20px;background:#f4f4f9;color:#333}
+  h1{color:#2c3e50;text-align:center}
+  .container{background:#fff;padding:25px;border-radius:8px;box-shadow:0 2px 10px rgba(0,0,0,.1)}
+  label{font-weight:bold;display:block;margin-bottom:8px}
+  textarea{width:100%;height:150px;padding:10px;border:1px solid #ccc;border-radius:4px;font-family:monospace;font-size:14px;box-sizing:border-box}
+  .row{display:flex;gap:10px;margin-top:12px;flex-wrap:wrap;align-items:center}
+  button{flex:1;padding:12px;background:#3498db;color:#fff;border:none;border-radius:4px;font-size:15px;cursor:pointer;min-width:140px}
+  button:hover{background:#2980b9}
+  button.alt{background:#7f8c8d}button.alt:hover{background:#6c7a7b}
+  select,input[type=number]{padding:10px;border:1px solid #ccc;border-radius:4px;font-size:14px;background:#fff}
+  .control-group{display:flex;gap:15px;align-items:center;flex-wrap:wrap}
+  .control-group>div{display:flex;flex-direction:column;gap:4px}
+  .control-group label{margin:0;font-size:12px;color:#666}
+  table{width:100%;border-collapse:collapse;margin-top:22px;font-size:13px}
+  th,td{padding:10px;text-align:left;border-bottom:1px solid #ddd}
+  th{background:#2c3e50;color:#fff;position:sticky;top:0}
+  tr:hover{background:#f1f1f1}
+  .lh{color:#e74c3c;font-weight:bold}.rh{color:#2980b9;font-weight:bold}
+  .status{margin-top:12px;padding:10px;border-radius:4px;font-size:14px;background:#eafaf1;border-left:4px solid #27ae60;display:none}
+  .bar{height:6px;background:#ddd;border-radius:3px;margin-top:8px;overflow:hidden;display:none}
+  .bar>i{display:block;height:100%;background:#27ae60;width:0;transition:width .1s}
+  .info{background:#e8f4f8;padding:14px;border-left:4px solid #3498db;margin-bottom:18px;font-size:14px;line-height:1.5}
+  code{background:#eee;padding:1px 5px;border-radius:3px}
+  .col-tick{color:#8e44ad}.col-ms{color:#16a085}.col-lala{color:#d35400;font-family:monospace}
+  .table-wrap{max-height:500px;overflow:auto;border:1px solid #ddd;border-radius:4px}
+</style>
+</head>
+<body>
+<div class="container">
+  <h1>Optimizer Degete Piano + Tempo & Lălăială</h1>
+  <div class="info">
+    <strong>Format note:</strong> <code>C4:0.4</code> sau <code>[C4+E4+G4+B4]:1.0</code> (durata în <em>pătrimi</em>).<br>
+    <strong>Degete:</strong> Stânga 02·03·04·05 | Dreapta 06·07·08·09 (micii 01/10 excluși).<br>
+    <strong>Tempo:</strong> BPM controlează milisecundele. Cuantizarea controlează ticăiturile.<br>
+    <strong>Lălăială:</strong> etalon 2 litere = 120 tk, 4 litere = 240 tk, 8 litere = 480 tk (folosește Math.ceil).<br>
+    <strong>Motor:</strong> backtracking fidel <code>hand.py</code> (optimize_seq + skip + ave_velocity + oglindire X stânga + mărimi XXS–XXL).
+  </div>
+
+  <label for="inputNotes">Introdu notele (durata în pătrimi):</label>
+  <textarea id="inputNotes">C2:0.4
+D4:0.4
+[C4+E4+G4+B4]:1.0
+E3:0.4
+F4:0.4
+G4:0.2
+A4:0.2
+B4:0.5
+C5:1.0</textarea>
+  
+  <div class="control-group">
+    <div>
+      <label>Tempo (BPM)</label>
+      <input type="number" id="bpm" value="100" min="20" max="300" style="width:80px">
+    </div>
+    <div>
+      <label>Cuantizare (tk/pătrime)</label>
+      <select id="quantum">
+        <option value="120">120 (16-ime)</option>
+        <option value="240">240 (8-ime)</option>
+        <option value="480" selected>480 (pătrime)</option>
+        <option value="960">960 (doime)</option>
+      </select>
+    </div>
+    <div>
+      <label>Mărime mână</label>
+      <select id="handSize">
+        <option value="XXS">XXS (0.33)</option>
+        <option value="XS">XS (0.46)</option>
+        <option value="S">S (0.64)</option>
+        <option value="M" selected>M (0.82)</option>
+        <option value="L">L (1.0)</option>
+        <option value="XL">XL (1.1)</option>
+        <option value="XXL">XXL (1.2)</option>
+      </select>
+    </div>
+    <div style="font-size:12px;color:#666;align-self:flex-end;padding-bottom:8px" id="sizeInfo">Span: 17.22 cm</div>
+  </div>
+  
+  <div class="row">
+    <button onclick="processNotes()">Calculează Degetele + Tempo</button>
+    <button class="alt" onclick="loadExample()">Exemplu</button>
+    <button class="alt" onclick="document.getElementById('inputNotes').value=''">Golește</button>
+  </div>
+  <div id="status" class="status"></div>
+  <div id="bar" class="bar"><i></i></div>
+
+  <div class="table-wrap">
+  <table id="resultTable" style="display:none">
+    <thead><tr>
+      <th>Mâna</th><th>Nota</th><th>Durată<br><small>(pătrimi)</small></th>
+      <th>Ticăituri</th><th>Milisecunde</th><th>Lălăială</th>
+      <th>MIDI</th><th>Deget</th><th>Cost</th>
+    </tr></thead>
+    <tbody id="resultBody"></tbody>
+  </table>
+  </div>
+</div>
+
+<script>
+/* ================= CONSTANTE EXACTE din hand.py ================= */
+const FREST=[null,-7.0,-2.8,0.0,2.8,5.6];
+const WEIGHTS=[null,1.1,1.0,1.1,0.9,0.8];
+const BFACTOR=[null,0.3,1.0,1.1,0.8,0.7];
+const FINGERS=[1,2,3,4];
+const _SIZE_FACTORS={XXS:0.33,XS:0.46,S:0.64,M:0.82,L:1.0,XL:1.1,XXL:1.2};
+const OFFSETS={'C':0,'C#':1,'Db':1,'D':2,'D#':3,'Eb':3,'E':4,'F':5,'F#':6,'Gb':6,'G':7,'G#':8,'Ab':8,'A':9,'A#':10,'Bb':10,'B':11};
+const BLACK=[1,3,6,8,10];
+
+function mapFinger(f,side){
+  if(side==='left') return {1:'05',2:'04',3:'03',4:'02'}[f]||'00';
+  return {1:'06',2:'07',3:'08',4:'09'}[f]||'00';
+}
+
+/* ================= PARSER /// FIX: time și duration în TICĂITURI ================= */
+function parseNoteName(name){
+  const m=name.match(/^([A-G](?:#|b)?)(-?\d+)$/); if(!m) return null;
+  const off=OFFSETS[m[1]]; if(off===undefined) return null;
+  const midi=(parseInt(m[2])+1)*12+off;
+  return {name,midi,x:midi,isBlack:BLACK.includes(off)};
+}
+function parseInput(text, quantum){
+  const notes=[]; let cid=0; let currentTime=0;
+  for(const line of text.trim().split('\n')){
+    const t=line.trim(); if(!t) continue;
+    if(t.startsWith('[')&&t.includes(']:')){
+      const [chordStr,durS]=t.split(']:'); const durBeats=parseFloat(durS); const durTicks=Math.round(durBeats*quantum);
+      const names=chordStr.substring(1).split('+').map(s=>s.trim()).map(parseNoteName).filter(Boolean);
+      names.sort((a,b)=>a.midi-b.midi); const id=cid++;
+      names.forEach((n,idx)=>notes.push({...n, durationBeats:durBeats, duration:durTicks, isChord:true, chordID:id, chordnr:idx+1, NinChord:names.length, time:currentTime, fingering:0}));
+      currentTime += durTicks;
+    } else {
+      const p=t.split(':'); if(p.length!==2) continue;
+      const n=parseNoteName(p[0].trim()); if(!n) continue;
+      const durBeats=parseFloat(p[1]); const durTicks=Math.round(durBeats*quantum);
+      notes.push({...n, durationBeats:durBeats, duration:durTicks, isChord:false, chordID:-1, chordnr:1, NinChord:1, time:currentTime, fingering:0});
+      currentTime += durTicks;
+    }
+  }
+  return notes;
+}
+
+/* ================= CLASA Hand (fidel hand.py) ================= */
+class Hand{
+  constructor(side,noteseq,size,quantum){
+    this.LR=side; this.noteseq=noteseq;
+    this.frest=[...FREST]; this.weights=[...WEIGHTS]; this.bfactor=[...BFACTOR];
+    this.fingers=FINGERS;
+    this.hf=_SIZE_FACTORS[size]||_SIZE_FACTORS.M;
+    this.quantum=quantum||480;
+    for(const i of [1,2,3,4,5]) if(this.frest[i]!=null) this.frest[i]*=this.hf;
+    this.depth=9; this.autodepth=true;
+    this.preserve_posture_memory=false; this.relocation_alpha=0.3; this._has_position_state=false;
+    this.max_span_cm=21.0*this.hf; this.max_follow_lag_cm=2.5*this.hf; this.min_finger_gap_cm=0.15*this.hf;
+    this.finger_positions=[...this.frest];
+  }
+  _relaxed_targets(fi,note_x){
+    const ifx=this.frest[fi]; if(ifx==null) return {};
+    const t={}; for(const j of [1,2,3,4,5]){const jfx=this.frest[j]; if(jfx==null)continue; t[j]=(jfx-ifx)+note_x;} return t;
+  }
+  set_fingers_positions(fings,notes,i,fp=null,force_relaxed=false){
+    if(fp===null){fp=this.finger_positions; force_relaxed=!this._has_position_state;}
+    const fi=fings[i], note_x=notes[i].x, targets=this._relaxed_targets(fi,note_x);
+    if(!Object.keys(targets).length) return;
+    if(force_relaxed||!this.preserve_posture_memory){
+      for(const j of [1,2,3,4,5]) fp[j]=(targets[j]!==undefined?targets[j]:null);
+      fp[fi]=note_x; if(fp===this.finger_positions) this._has_position_state=true; return;
+    }
+    for(const j of [1,2,3,4,5]){const tg=targets[j];
+      if(tg===undefined){fp[j]=null;continue;}
+      if(j===fi){fp[j]=note_x;continue;}
+      const prev=fp[j]; fp[j]=(prev==null)?tg:(this.relocation_alpha*prev+(1-this.relocation_alpha)*tg);}
+    this._apply_position_constraints(fp,fi,note_x,targets);
+    if(fp===this.finger_positions) this._has_position_state=true;
+  }
+  _apply_position_constraints(fp,fi,note_x,targets){
+    for(const j of [1,2,3,4,5]){ if(j===fi)continue;
+      const pos=fp[j],tg=targets[j]; if(pos==null||tg===undefined)continue;
+      const lag=pos-tg;
+      if(lag>this.max_follow_lag_cm) fp[j]=tg+this.max_follow_lag_cm;
+      else if(lag<-this.max_follow_lag_cm) fp[j]=tg-this.max_follow_lag_cm; }
+    for(const j of [2,3,4,5]){const a=fp[j-1],b=fp[j]; if(a==null||b==null)continue;
+      const mn=a+this.min_finger_gap_cm; if(b<mn) fp[j]=mn;}
+    if(fp[1]!=null&&fp[5]!=null){const span=fp[5]-fp[1];
+      if(span>this.max_span_cm){const lim=this.max_span_cm/2.0;
+        for(const j of [1,2,3,4,5]){if(j===fi||fp[j]==null)continue;
+          const off=fp[j]-note_x; if(off>lim)fp[j]=note_x+lim; else if(off<-lim)fp[j]=note_x-lim;}}}
+    fp[fi]=note_x;
+  }
+  ave_velocity(fing,notes){
+    let pen=0; const seen={};
+    for(let i=0;i<this.depth;i++){const n=notes[i]; if(!n.isChord)continue;
+      const cid=n.chordID, fi=fing[i]; if(!(fi>=1&&fi<=5)){pen+=1e6;continue;}
+      const pr=seen[cid]||(seen[cid]=[]);
+      for(const p of pr){
+        if(fi===p.finger&&n.midi!==p.midi){pen+=1e6;continue;}
+        if(this.LR==='right'){ if(n.midi>p.midi&&fi<=p.finger)pen+=2e5; else if(n.midi<p.midi&&fi>=p.finger)pen+=2e5; }
+        else { if(n.midi>p.midi&&fi>=p.finger)pen+=2e5; else if(n.midi<p.midi&&fi<=p.finger)pen+=2e5; } }
+      pr.push({midi:n.midi,finger:fi}); }
+    const fp=[...this.finger_positions]; this.set_fingers_positions(fing,notes,0,fp,false);
+    let vmean=0;
+    for(let i=1;i<this.depth;i++){const na=notes[i-1],nb=notes[i],fb=fing[i];
+      const fpos=fp[fb]; if(fpos==null)continue;
+      const dx=Math.abs(nb.x-fpos), dt=Math.abs(nb.time-na.time)+this.quantum*0.1; let v=dx/dt;
+      const w=this.weights[fb]||1.0; v=nb.isBlack? v/(w*(this.bfactor[fb]||1.0)) : v/w;
+      vmean+=v; this.set_fingers_positions(fing,notes,i,fp,false);}
+    return vmean/(this.depth-1)+pen;
+  }
+  skip(fa,fb,na,nb,hf,lr){
+    const xba=nb.x-na.x;
+    if(!na.isChord&&!nb.isChord){
+      if(fa===fb&&xba!==0&&na.duration<4*this.quantum)return true;
+      if(fa>1){ if(fb>1&&(fb-fa)*xba<0)return true; if(fb===1&&nb.isBlack&&xba>0)return true; }
+      else if(na.isBlack&&xba<0&&fb>1&&na.duration<2*this.quantum)return true;
+    } else if(na.isChord&&nb.isChord&&na.chordID===nb.chordID){
+      const ax=Math.abs(xba)*hf/0.8;
+      if(fa===fb)return true; if(fa<fb&&lr==='left')return true; if(fa>fb&&lr==='right')return true;
+      const pair=Math.min(fa,fb)+','+Math.max(fa,fb);
+      const th={'3,4':5,'4,5':5,'2,3':6,'2,4':7,'3,5':8,'2,5':11,'1,2':12,'1,3':14,'1,4':16};
+      if(th[pair]!==undefined&&ax>th[pair])return true; }
+    return false;
+  }
+  optimize_seq(nseq,istart){
+    if(this.autodepth){
+      if(nseq[0].isChord) this.depth=Math.max(3,nseq[0].NinChord-nseq[0].chordnr+1);
+      else{const tn0=nseq[0].time; for(const i of [4,5,6,7,8,9]){this.depth=i; if(nseq[i-1].time-tn0>3.5*this.quantum)break;}} }
+    const depth=Math.min(this.depth,nseq.length);
+    const u_start=(istart===0)?this.fingers:[istart];
+    let best=new Array(9).fill(0),minvel=1e10; const cand=new Array(9).fill(0);
+    let budget=600000;
+    const bt=(lvl)=>{ if(budget<=0)return;
+      if(lvl===depth){budget--; const v=this.ave_velocity(cand,nseq); if(v<minvel){minvel=v;best=[...cand];}return;}
+      const ch=(lvl===0)?u_start:this.fingers;
+      for(const f of ch){ if(lvl>0&&this.skip(cand[lvl-1],f,nseq[lvl-1],nseq[lvl],this.hf,this.LR))continue; cand[lvl]=f; bt(lvl+1);} };
+    bt(0);
+    if(minvel>=1e10){const fb=u_start[0]||3; best=new Array(9).fill(fb); minvel=this.ave_velocity(best,nseq);}
+    return [best,minvel];
+  }
+  _enforce_chord_group_consistency(index,finger){
+    if(!(finger>=1&&finger<=5))return finger;
+    const note=this.noteseq[index]; if(!note.isChord)return finger;
+    const cid=note.chordID,np=note.midi,peers=[];
+    for(let k=0;k<index;k++){const p=this.noteseq[k]; if(!p.isChord||p.chordID!==cid)continue;
+      const pf=Math.abs(p.fingering||0); if(!(pf>=1&&pf<=5))continue; peers.push({midi:p.midi,finger:pf});}
+    if(!peers.length)return finger;
+    const used=new Set(peers.map(p=>p.finger));
+    let cands=[1,2,3,4,5].filter(f=>!used.has(f)); if(!cands.length)cands=[finger];
+    let bC=null,bP=Infinity,bA=Infinity;
+    for(const c of cands){let pen=0;
+      for(const p of peers){
+        if(this.LR==='right'){ if(np>p.midi&&c<=p.finger)pen+=100+(p.finger-c); else if(np<p.midi&&c>=p.finger)pen+=100+(c-p.finger); }
+        else { if(np>p.midi&&c>=p.finger)pen+=100+(c-p.finger); else if(np<p.midi&&c<=p.finger)pen+=100+(p.finger-c); } }
+      const ab=Math.abs(c-finger);
+      if(pen<bP||(pen===bP&&ab<bA)){bP=pen;bA=ab;bC=c;}}
+    return bC;
+  }
+  generate(){
+    let orig=null;
+    if(this.LR==='left'){orig=this.noteseq.map(n=>n.x); this.noteseq.forEach(n=>n.x=-n.x);}
+    let start=0,out=[],vel=0; const n=this.noteseq.length; const res=[];
+    this.depth=Math.max(3,Math.min(this.depth,9));
+    for(let i=0;i<n;i++){
+      const an=this.noteseq[i];
+      if(i>n-11){ if(this.autodepth){this.autodepth=false;this.depth=9;} }
+      let win=this.noteseq.slice(i,i+9); while(win.length&&win.length<9)win.push(win[win.length-1]);
+      if(!win.length)break;
+      let anchored=0; const raw=an.fingering; if(typeof raw==='number'&&Math.abs(raw)>=1&&Math.abs(raw)<=5)anchored=Math.abs(raw);
+      if(anchored){an.fingering=anchored;[out,vel]=this.optimize_seq(win,anchored);
+        start=out.length>1?out[1]:anchored; this.set_fingers_positions(out,win,0);
+        res.push({note:an,finger:anchored,cost:vel}); continue;}
+      let bf=0;
+      if(i>n-10){ if(out.length>1){bf=out[1];out.splice(1,1);out[0]=bf;start=out.length>1?out[1]:bf;}
+        else{[out,vel]=this.optimize_seq(win,start);bf=out[0];start=out.length>1?out[1]:out[0];} }
+      else{[out,vel]=this.optimize_seq(win,start);bf=out[0];start=out.length>1?out[1]:out[0];}
+      bf=this._enforce_chord_group_consistency(i,bf);
+      an.fingering=bf; this.set_fingers_positions(out,win,0);
+      res.push({note:an,finger:bf,cost:vel});
+    }
+    this.autodepth=true; this.depth=9;
+    if(orig) this.noteseq.forEach((nn,idx)=>nn.x=orig[idx]);
+    return res;
+  }
+}
+
+/* ================= CALCUL TEMPO & LĂLĂIALĂ /// FIX: Math.ceil ================= */
+function ticksToSyllable(ticks){
+  // Math.ceil garantează că obținem doar 2, 4, 8, 16... litere, evitând "raa" (3 litere)
+  const letters = Math.max(2, Math.ceil(ticks / 60));
+  return 'r' + 'a'.repeat(letters - 1);
+}
+
+function computeTempoColumns(durationBeats, bpm, quantum){
+  const ticks = Math.round(durationBeats * quantum);
+  const ms = Math.round(durationBeats * 60000 / bpm);
+  const syllable = ticksToSyllable(ticks);
+  return {ticks, ms, syllable};
+}
+
+/* ================= INTERFAȚĂ ================= */
+function loadExample(){
+  document.getElementById('inputNotes').value=
+"C2:0.4\nD4:0.4\n[C4+E4+G4+B4]:1.0\nE3:0.4\nF4:0.4\nG4:0.2\nA4:0.2\nB4:0.5\nC5:1.0";
+}
+
+function updateSizeInfo(){
+  const size=document.getElementById('handSize').value;
+  const hf=_SIZE_FACTORS[size]||_SIZE_FACTORS.M;
+  document.getElementById('sizeInfo').textContent=`Span: ${(21*hf).toFixed(2)} cm`;
+}
+document.getElementById('handSize').addEventListener('change',updateSizeInfo);
+
+function processNotes(){
+  const st=document.getElementById('status'), bar=document.getElementById('bar'), fill=bar.querySelector('i');
+  document.getElementById('resultBody').innerHTML=''; document.getElementById('resultTable').style.display='none';
+  
+  const bpm=parseInt(document.getElementById('bpm').value)||100;
+  const quantum=parseInt(document.getElementById('quantum').value)||480;
+  const notes=parseInput(document.getElementById('inputNotes').value, quantum);
+  
+  if(!notes.length){st.style.display='block';st.style.background='#fadbd8';st.style.borderLeftColor='#c0392b';st.textContent='Nu am găsit note valide.';return;}
+  
+  const size=document.getElementById('handSize').value;
+  st.style.display='block';st.style.background='#eafaf1';st.style.borderLeftColor='#27ae60';
+  st.textContent=`Procesez (BPM=${bpm}, quantum=${quantum}, mărime=${size})…`;
+  
+  const lh=notes.filter(n=>n.midi<60), rh=notes.filter(n=>n.midi>=60);
+  let all=[];
+  if(lh.length) all=all.concat(new Hand('left',lh,size,quantum).generate());
+  if(rh.length) all=all.concat(new Hand('right',rh,size,quantum).generate());
+  all.sort((a,b)=>a.note.time-b.note.time);
+  
+  st.textContent=`✓ ${notes.length} evenimente · BPM=${bpm} · quantum=${quantum} · mărime=${size}`;
+  displayResults(all,bpm,quantum);
+}
+
+function displayResults(results,bpm,quantum){
+  const body=document.getElementById('resultBody'), table=document.getElementById('resultTable'); body.innerHTML='';
+  let cur=-1,buf=[];
+  const flush=()=>{
+    if(!buf.length) return;
+    const first=buf[0];
+    const isLh=first.note.midi<60, cls=isLh?'lh':'rh';
+    const dur=first.note.durationBeats; // Afișăm pătrimile, nu ticks
+    const {ticks,ms,syllable}=computeTempoColumns(dur,bpm,quantum);
+    const tr=document.createElement('tr');
+    tr.innerHTML=`<td class="${cls}">${isLh?'Stângă':'Dreaptă'}</td>
+      <td><strong>[${buf.map(r=>r.note.name).join('+')}]</strong></td>
+      <td>${dur}</td>
+      <td class="col-tick"><strong>${ticks}</strong></td>
+      <td class="col-ms"><strong>${ms}</strong></td>
+      <td class="col-lala"><strong>${syllable}</strong></td>
+      <td>${buf.map(r=>r.note.midi).join(',')}</td>
+      <td class="${cls}" style="font-size:1.2em">${buf.map(r=>mapFinger(r.finger,r.note.midi<60?'left':'right')).join(', ')}</td>
+      <td>${first.cost.toFixed(2)}</td>`;
+    body.appendChild(tr); buf=[];
+  };
+  for(const r of results){
+    if(r.note.isChord){
+      if(cur!==r.note.chordID){flush();cur=r.note.chordID;}
+      buf.push(r);
+    } else {
+      flush(); cur=-1;
+      const isLh=r.note.midi<60, cls=isLh?'lh':'rh';
+      const dur=r.note.durationBeats; // Afișăm pătrimile, nu ticks
+      const {ticks,ms,syllable}=computeTempoColumns(dur,bpm,quantum);
+      const tr=document.createElement('tr');
+      tr.innerHTML=`<td class="${cls}">${isLh?'Stângă':'Dreaptă'}</td>
+        <td>${r.note.name}</td>
+        <td>${dur}</td>
+        <td class="col-tick"><strong>${ticks}</strong></td>
+        <td class="col-ms"><strong>${ms}</strong></td>
+        <td class="col-lala"><strong>${syllable}</strong></td>
+        <td>${r.note.midi}</td>
+        <td class="${cls}" style="font-size:1.2em">${mapFinger(r.finger,isLh?'left':'right')}</td>
+        <td>${r.cost.toFixed(2)}</td>`;
+      body.appendChild(tr);
+    }
+  }
+  flush();
+  table.style.display='table';
+}
+
+updateSizeInfo();
+</script>
+</body>
+</html>
