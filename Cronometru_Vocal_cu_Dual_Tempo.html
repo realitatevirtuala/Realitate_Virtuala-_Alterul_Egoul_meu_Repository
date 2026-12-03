@@ -1,0 +1,1089 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Cronometru Vocal MIDI / CSV &amp; Cititor Lălăit v15 - Dual Tempo Extended</title>
+<style>
+  :root {
+    --bg: #0c1017;
+    --panel: #141b26;
+    --panel2: #1c2534;
+    --border: #293548;
+    --text: #f1f5f9;
+    --muted: #94a3b8;
+    --amber: #f59e0b;
+    --amber-bg: rgba(245, 158, 11, 0.16);
+    --green: #10b981;
+    --green-bg: rgba(16, 185, 129, 0.16);
+    --cyan: #22d3ee;
+    --cyan-bg: rgba(34, 211, 238, 0.16);
+    --red: #f43f5e;
+    --red-bg: rgba(244, 63, 94, 0.16);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+    --sans: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    line-height: 1.45;
+    padding-bottom: 40px;
+  }
+  .pill {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: var(--amber-bg);
+    color: var(--amber);
+    border: 1px solid rgba(245, 158, 11, 0.35);
+  }
+  .btn-row {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    align-items: center;
+  }
+  button {
+    font-family: var(--sans);
+    font-size: 0.84rem;
+    font-weight: 600;
+    padding: 7px 12px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    color: var(--text);
+    cursor: pointer;
+    transition: background 0.12s, border-color 0.12s;
+  }
+  button:hover:not(:disabled) {
+    background: #253145;
+    border-color: #3d4f6b;
+  }
+  button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+  }
+  button.play {
+    background: var(--green);
+    color: #041d14;
+    border-color: var(--green);
+  }
+  button.play:hover:not(:disabled) { background: #34d399; }
+  button.stop {
+    background: var(--red-bg);
+    color: #fda4af;
+    border-color: rgba(244, 63, 94, 0.4);
+  }
+  button.amber {
+    background: var(--amber);
+    color: #1f1302;
+    border-color: var(--amber);
+  }
+  button.amber:hover:not(:disabled) { background: #fbbf24; }
+  button.nav-btn {
+    background: var(--cyan-bg);
+    color: var(--cyan);
+    border-color: var(--cyan);
+  }
+  button.xs {
+    padding: 4px 8px;
+    font-size: 0.75rem;
+    font-family: var(--mono);
+  }
+  .loop-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 11px;
+    border-radius: 8px;
+    border: 1px solid var(--border);
+    background: var(--panel2);
+    font-size: 0.82rem;
+    font-weight: 600;
+    cursor: pointer;
+    user-select: none;
+  }
+  .loop-pill.active {
+    background: var(--cyan-bg);
+    border-color: var(--cyan);
+    color: var(--cyan);
+  }
+
+  .main {
+    max-width: 1460px;
+    margin: 0 auto;
+    padding: 16px 22px 24px;
+    display: grid;
+    gap: 16px;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 15px 17px;
+  }
+  .panel h2 {
+    margin: 0 0 11px;
+    font-size: 0.96rem;
+    color: var(--amber);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .cols-2 {
+    display: grid;
+    grid-template-columns: minmax(215px, 0.44fr) minmax(520px, 1.76fr);
+    gap: 14px;
+    align-items: start;
+  }
+  @media (max-width: 900px) {
+    .cols-2 { grid-template-columns: 1fr; }
+  }
+  .cols-main {
+    display: grid;
+    grid-template-columns: 2.15fr 1fr;
+    gap: 16px;
+    align-items: start;
+  }
+  @media (max-width: 1020px) {
+    .cols-main { grid-template-columns: 1fr; }
+  }
+
+  label.field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 0.78rem;
+    color: var(--muted);
+  }
+  input[type="number"],
+  input[type="text"],
+  select,
+  textarea {
+    font-family: var(--mono);
+    font-size: 0.86rem;
+    color: var(--text);
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 7px 9px;
+  }
+  textarea {
+    width: 100%;
+    min-height: 170px;
+    resize: vertical;
+    line-height: 1.4;
+  }
+  input[type="range"] { accent-color: var(--amber); cursor: pointer; }
+
+  .left-stack,
+  .right-stack {
+    display: grid;
+    gap: 16px;
+  }
+
+  .tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-family: var(--mono);
+    font-size: 0.74rem;
+    font-weight: 700;
+  }
+  .tag-nota { background: var(--green-bg); color: #34d399; }
+  .tag-pauza { background: var(--cyan-bg); color: var(--cyan); }
+
+  .syl-box {
+    min-height: 52px;
+    padding: 10px 12px;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 7px;
+    align-items: center;
+    margin-bottom: 10px;
+  }
+  .syl {
+    font-family: var(--mono);
+    font-size: 1rem;
+    padding: 5px 11px;
+    border-radius: 7px;
+    background: var(--panel2);
+    border: 1px solid var(--border);
+    color: var(--muted);
+  }
+  .syl.ra { color: var(--text); border-color: #475569; }
+  .syl.now {
+    background: var(--amber);
+    color: #1a1002;
+    border-color: #fde68a;
+    font-weight: 700;
+    transform: scale(1.06);
+  }
+  .syl.now.pauza {
+    background: var(--cyan);
+    color: #041d26;
+    border-color: #cffafe;
+  }
+
+  .tbl-scroll {
+    max-height: 410px;
+    overflow: auto;
+    border: 1px solid var(--border);
+    border-radius: 9px;
+  }
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.82rem;
+  }
+  th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: #1e2838;
+    color: var(--amber);
+    text-align: left;
+    padding: 9px 8px;
+    border-bottom: 1px solid var(--border);
+    font-size: 0.73rem;
+    text-transform: uppercase;
+  }
+  td {
+    padding: 7px 8px;
+    border-bottom: 1px solid rgba(41, 53, 72, 0.65);
+    font-family: var(--mono);
+    vertical-align: middle;
+  }
+  tr.playing-row { background: rgba(245, 158, 11, 0.15); }
+  tr.playing-row td:first-child { border-left: 3px solid var(--amber); }
+
+  .note-help {
+    font-size: 0.76rem;
+    color: var(--muted);
+    margin-top: 8px;
+  }
+  .status-line {
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    color: var(--cyan);
+    margin-top: 8px;
+  }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(5, 8, 14, 0.78);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    padding: 18px;
+    z-index: 50;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    width: min(820px, 100%);
+    max-height: 90vh;
+    overflow: auto;
+    background: var(--panel);
+    border: 1px solid #3c4e6b;
+    border-radius: 12px;
+    padding: 18px 20px;
+    box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65);
+  }
+  input[type="file"] { display: none; }
+</style>
+</head>
+<body>
+
+<div class="main">
+  <div class="cols-2">
+    <section class="panel" style="padding:8px 9px;">
+      <h2 style="margin-bottom:5px; font-size:0.78rem; line-height:1.2;">Tempouri &amp; Vocoder</h2>
+      
+      <!-- NOU: Două secțiuni de BPM separate cu limite 20-500 -->
+      <div class="btn-row" style="margin-bottom:8px; gap:4px; background: rgba(255,255,255,0.03); padding: 6px; border-radius: 6px;">
+        <label class="field" style="flex:1; min-width:95px; gap:1px; font-size:0.68rem; color: var(--green);">
+          BPM Partitură
+          <div class="btn-row" style="gap:3px;">
+            <input id="scoreBpmSlider" type="range" min="20" max="500" value="90" style="flex:1; min-width:42px; height:14px;">
+            <input id="scoreBpmNum" type="number" min="20" max="500" value="90" style="width:46px; padding:2px 4px; font-size:0.72rem;">
+          </div>
+        </label>
+        <label class="field" style="flex:1; min-width:95px; gap:1px; font-size:0.68rem; color: var(--cyan);">
+          BPM Vocoder
+          <div class="btn-row" style="gap:3px;">
+            <input id="vocBpmSlider" type="range" min="20" max="500" value="90" style="flex:1; min-width:42px; height:14px;">
+            <input id="vocBpmNum" type="number" min="20" max="500" value="90" style="width:46px; padding:2px 4px; font-size:0.72rem;">
+          </div>
+        </label>
+      </div>
+
+      <div class="btn-row" style="margin-bottom:5px; gap:4px;">
+        <label class="field" style="width:62px; gap:1px; font-size:0.68rem;">
+          Vol (%)
+          <input id="volSlider" type="range" min="0" max="100" value="80" style="height:14px;">
+        </label>
+        <label class="field" style="flex:1; min-width:85px; gap:1px; font-size:0.68rem;">
+          Mod
+          <select id="modeSel" style="padding:3px 4px; font-size:0.72rem;">
+            <option value="cursiv" selected>Cursiv</option>
+            <option value="silabisit">Silabisit</option>
+          </select>
+        </label>
+      </div>
+      <div class="btn-row" style="margin-bottom:5px; gap:4px;">
+        <label class="field" style="flex:1; min-width:85px; gap:1px; font-size:0.68rem;">
+          Înălțime
+          <select id="pitchSel" style="padding:3px 4px; font-size:0.72rem;">
+            <option value="midi" selected>MIDI</option>
+            <option value="fix220">220 Hz</option>
+          </select>
+        </label>
+        <label class="field" style="flex:1; gap:1px; font-size:0.68rem;">
+          Pauză (00)
+          <select id="pauseSoundSel" style="padding:3px 4px; font-size:0.72rem;">
+            <option value="silent">Tăcere</option>
+            <option value="grav160" selected>Vocoder 160 Hz</option>
+            <option value="note220">Vocoder 220 Hz</option>
+            <option value="acut440">Vocoder 440 Hz</option>
+            <option value="sinus160">Sinus 160 Hz</option>
+            <option value="sinus262">Sinus 261.6 Hz</option>
+            <option value="puls_grav">Puls 95 Hz</option>
+            <option value="identic">Ca nota</option>
+          </select>
+        </label>
+      </div>
+      <div class="btn-row" style="gap:6px;">
+        <label style="display:flex; align-items:center; gap:3px; font-size:0.68rem; cursor:pointer;">
+          <input id="metroChk" type="checkbox" style="margin:0;">
+          <span>Metronom</span>
+        </label>
+        <label style="display:flex; align-items:center; gap:3px; font-size:0.68rem; cursor:pointer;">
+          <input id="quantChk" type="checkbox" checked style="margin:0;">
+          <span>Cuant. 0120</span>
+        </label>
+      </div>
+    </section>
+
+    <section class="panel">
+      <h2>Text CSV (Numere MIDI &amp; Ticăituri)</h2>
+      <textarea id="csvEditor" spellcheck="false" style="min-height:145px;"></textarea>
+      <div class="btn-row" style="margin-top:8px;">
+        <button id="btnApplyCsvText" class="play">↻ Aplică textul CSV</button>
+      </div>
+    </section>
+  </div>
+
+  <div class="cols-main">
+    <div class="left-stack">
+      <section class="panel">
+        <div id="tpSylStrip" class="syl-box"></div>
+      </section>
+
+      <section class="panel" style="display:flex; flex-direction:column; max-height:460px; overflow:hidden;">
+        <h2 style="flex-shrink:0;">
+          Partitura activă 
+          <span id="tableMeta" style="font-family:var(--mono); font-size:0.78rem; color:var(--muted);"></span>
+        </h2>
+        <div class="tbl-scroll" style="flex:1 1 auto; min-height:0; max-height:none; overflow:auto;">
+          <table>
+            <thead>
+              <tr>
+                <th>#</th>
+                <th>Cod (2 cifre)</th>
+                <th>1. Fracțiune</th>
+                <th>2. Ticăituri MIDI</th>
+                <th>3. Milisecunde</th>
+                <th>4. Silabe &amp; Spunere</th>
+                <th>Redare linie</th>
+                <th>Șt.</th>
+              </tr>
+            </thead>
+            <tbody id="partituraBody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <div class="right-stack">
+      <section class="panel">
+        <h2>Fișiere .MID &amp; Text CSV</h2>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button id="btnPickMid">📂 Încarcă .MID</button>
+          <input id="fileMid" type="file" accept=".mid,.midi">
+          <button id="btnPickCsv">📄 Încarcă .CSV</button>
+          <input id="fileCsv" type="file" accept=".csv,.txt,text/csv">
+          <button id="btnSaveCsv">💾 Descarcă .CSV</button>
+        </div>
+        <div class="btn-row" style="margin-bottom:10px;">
+          <button id="btnOpenExamples2" class="amber">🎼 Exemple partitură CSV</button>
+          <button id="btnClearEvents" class="stop">Golește</button>
+        </div>
+
+        <div style="margin-top:12px; padding-top:12px; border-top:1px solid var(--border); display:grid; gap:8px;">
+          <div class="btn-row" style="justify-content: center; margin-bottom: 8px;">
+             <button id="btnPrev" class="nav-btn" title="Pasul anterior">◀ Înapoi</button>
+             <button id="btnNext" class="nav-btn" title="Pasul următor">Înainte ▶</button>
+          </div>
+
+          <div class="btn-row">
+            <button id="btnPlayAll" class="play">▶ Redă de la capăt</button>
+            <button id="btnResume" class="play" style="background: var(--cyan); color: #083344; border-color: var(--cyan);">⏯ Continuă</button>
+            <label id="loopLabel" class="loop-pill" title="Repetă continuu întreaga partitură până la apăsarea butonului Stop">
+              <input id="loopChk" type="checkbox" style="margin:0;">
+              <span>🔁 Buclă</span>
+            </label>
+            <button id="btnStopAll" class="stop">■ Stop</button>
+          </div>
+          
+          <div class="btn-row">
+            <button id="btnOpenExamples" class="amber" style="width:100%;">🎼 Exemple partitură CSV</button>
+          </div>
+        </div>
+
+        <div id="statusMsg" class="status-line">
+          Gata · Grilă: 1920 ticăituri MIDI / măsură (4/4) · 0480 ticăituri MIDI / bătaie.
+        </div>
+        <p class="note-help">
+          Rânduri fără antet: <code>cc,tttt</code> (2 cifre cod, 4 cifre durată; <code>00</code> = pauză), ex. <code>60,0480</code> sau <code>00,0240</code>. Silabe: 1/16 = 1 (<code>ra</code>), 1/8 = 2 (<code>ra aa</code>), 1/4 = 4 (<code>ra aa aa aa</code>), 1/2 = 8, 1/1 = 16.
+        </p>
+      </section>
+    </div>
+  </div>
+</div>
+
+<div id="examplesModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+  <div class="modal-card">
+    <div style="display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:12px;">
+      <h2 id="modalTitle" style="margin:0; color:var(--amber); font-size:1.05rem;">
+        Exemple de partitură CSV (2 cifre cod, 4 cifre durată)
+      </h2>
+      <button id="btnCloseModal" class="xs">✕ Închide</button>
+    </div>
+    <div class="btn-row" style="margin-bottom:12px;">
+      <button type="button" class="xs ex-pick" data-ex="scara">1. Scara valorilor (0120 → 1920)</button>
+      <button type="button" class="xs ex-pick" data-ex="pauze">2. Exercițiu cu 00</button>
+      <button type="button" class="xs ex-pick" data-ex="gamă">3. Gamă Do major (60–72)</button>
+      <button type="button" class="xs ex-pick" data-ex="sincopă">4. Ritm cu 00, optimi și pătrimi</button>
+    </div>
+    <textarea id="exampleCsvPreview" readonly style="min-height:200px;"></textarea>
+    <div class="btn-row" style="margin-top:12px; justify-content:flex-end;">
+      <button id="btnUseExample" class="play">✓ Încarcă această partitură în aplicație</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  "use strict";
+
+  const PPQ_MIDI = 480;
+  const BAR_MIDI = 1920;
+  const STEP_16 = 120;
+  const PITCHES = ["C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"];
+
+  const EXAMPLES = {
+    "scara": ["60,0120","62,0240","64,0480","65,0960","67,1920"].join("\n"),
+    "pauze": ["60,0480","00,0480","64,0240","00,0240","67,0480","00,0960"].join("\n"),
+    "gamă": ["60,0480","62,0480","64,0480","65,0480","67,0480","69,0480","71,0480","72,0960"].join("\n"),
+    "sincopă": ["60,0240","64,0240","67,0480","00,0240","65,0240","64,0480","60,0960"].join("\n")
+  };
+
+  const app = {
+    scoreBpm: 90,   // BPM pentru Partitură (durata notei)
+    vocBpm: 90,     // BPM pentru Vocoder (viteza silabelor)
+    mode: "cursiv",
+    pitchMode: "midi",
+    pauseSound: "grav160",
+    volume: 0.8,
+    metronome: false,
+    quantizeMid: true,
+    loop: false,
+    loopIteration: 1,
+    items: [],
+    playing: false,
+    stopFlag: false,
+    activeIndex: -1,
+    currentExampleKey: "pauze"
+  };
+
+  let ctx = null;
+  
+  async function getAudioContext() {
+    if (!ctx) {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      ctx = new AC();
+    }
+    if (ctx.state === "suspended") {
+      await ctx.resume();
+    }
+    return ctx;
+  }
+
+  function fmt4(v) { return String(Math.max(0, Math.round(Number(v) || 0))).padStart(4, "0"); }
+  function fmt2(v) { return String(Math.max(0, Math.min(99, Math.round(Number(v) || 0)))).padStart(2, "0"); }
+
+  function codeLabel(m) {
+    const num = Number(m);
+    if (!Number.isFinite(num) || num <= 0) return "00";
+    const clamped = Math.max(1, Math.min(99, Math.round(num)));
+    const oct = Math.floor(clamped / 12) - 1;
+    return `${fmt2(clamped)} (${PITCHES[clamped % 12]}${oct})`;
+  }
+
+  function midiHz(m) {
+    const clamped = Math.max(24, Math.min(108, Number(m) || 60));
+    return 440 * Math.pow(2, (clamped - 69) / 12);
+  }
+
+  function calcGcd(a, b) {
+    let x = Math.abs(Math.round(a));
+    let y = Math.abs(Math.round(b));
+    while (y !== 0) { const t = x % y; x = y; y = t; }
+    return x || 1;
+  }
+
+  function toFraction(ticks) {
+    const t = Math.max(1, Math.round(Number(ticks) || 0));
+    const d = calcGcd(t, BAR_MIDI);
+    return `${t / d}/${BAR_MIDI / d}`;
+  }
+
+  function toSyllables(ticks) {
+    const t = Math.max(1, Math.round(Number(ticks) || 0));
+    const count = Math.max(1, Math.round(t / STEP_16));
+    const arr = ["ra"];
+    for (let i = 1; i < count; i++) arr.push("aa");
+    return { count, arr, text: arr.join(" ") };
+  }
+
+  // NOU: Calcul ms pentru partitură (Score BPM)
+  function toMsScore(ticks, bpm = app.scoreBpm) {
+    const safeBpm = Math.max(20, Math.min(500, Number(bpm) || 90));
+    const msPerTick = 60000 / (safeBpm * PPQ_MIDI);
+    return Number((ticks * msPerTick).toFixed(1));
+  }
+
+  // NOU: Calcul ms pentru o silabă individuală (Voc BPM)
+  function toMsPerSyllable(bpm = app.vocBpm) {
+    const safeBpm = Math.max(20, Math.min(500, Number(bpm) || 90));
+    const msPerTick = 60000 / (safeBpm * PPQ_MIDI);
+    return Number((STEP_16 * msPerTick).toFixed(1));
+  }
+
+  function buildItem(codeVal, ticks) {
+    const parsed = parseInt(String(codeVal).replace(/\D/g, ""), 10);
+    const isPause = !Number.isFinite(parsed) || parsed === 0;
+    const cleanTicks = Math.max(30, parseInt(String(ticks).replace(/\D/g, ""), 10) || 480);
+    return { isPause, code: isPause ? 0 : Math.max(1, Math.min(99, parsed)), ticks: cleanTicks };
+  }
+
+  function parseCsvString(rawText) {
+    const text = String(rawText || "").trim();
+    if (!text) return [];
+    const out = [];
+    const parenRegex = /\(\d+\)\s*([0-9]{1,2})[\s,]+([0-9]+)/g;
+    let match;
+    let foundParen = false;
+    while ((match = parenRegex.exec(text)) !== null) {
+      foundParen = true;
+      const cVal = parseInt(match[1], 10);
+      const tVal = parseInt(match[2], 10);
+      if (Number.isFinite(cVal) && Number.isFinite(tVal) && tVal > 0) out.push(buildItem(cVal, tVal));
+    }
+    if (foundParen) return out;
+
+    const lines = text.split(/\r?\n/).map((l) => l.trim()).filter((l) => l.length > 0 && !l.startsWith("#"));
+    if (!lines.length) return [];
+
+    for (let i = 0; i < lines.length; i++) {
+      const parts = lines[i].split(",").map((s) => s.trim().replace(/^"|"$/g, ""));
+      if (i === 0 && (parts[0].toLowerCase().includes("tip") || parts[0].toLowerCase().includes("cod"))) continue;
+      if (parts.length >= 2) {
+        const cVal = parseInt(String(parts[0]).replace(/\D/g, ""), 10);
+        const tVal = parseInt(String(parts[1]).replace(/\D/g, ""), 10);
+        if (Number.isFinite(cVal) && Number.isFinite(tVal) && tVal > 0) out.push(buildItem(cVal, tVal));
+      } else if (parts.length === 1 && (parts[0].toUpperCase().startsWith("NOTA") || parts[0].toUpperCase().startsWith("PAUZA"))) {
+        const legacy = lines[i].split(",").map((s) => s.trim());
+        const cVal = legacy[0].toUpperCase() === "PAUZA" ? 0 : parseInt(String(legacy[1] || "60").replace(/\D/g, ""), 10);
+        const tVal = parseInt(String(legacy[2] || "0480").replace(/\D/g, ""), 10);
+        if (Number.isFinite(tVal) && tVal > 0) out.push(buildItem(cVal, tVal));
+      }
+    }
+    return out;
+  }
+
+  function serializeToCsv() {
+    return app.items.map((it, idx) => `(${idx + 1}) ${fmt2(it.code)},${fmt4(it.ticks)}`).join(" ");
+  }
+
+  function resolvePauseVoice(noteHz) {
+    switch (app.pauseSound) {
+      case "silent": return null;
+      case "note220": return { hz: 220, waveA: "sawtooth", waveB: "triangle", f1: 730, f2: 1090, gainMul: 0.30, glideRoll: true };
+      case "acut440": return { hz: 440, waveA: "triangle", waveB: "sine", f1: 820, f2: 1450, gainMul: 0.25, glideRoll: true };
+      case "sinus160": return { hz: 160, waveA: "sine", waveB: "sine", f1: 1200, f2: 2400, gainMul: 0.34, glideRoll: false };
+      case "sinus262": return { hz: 261.63, waveA: "sine", waveB: "sine", f1: 1400, f2: 2600, gainMul: 0.30, glideRoll: false };
+      case "puls_grav": return { hz: 95, waveA: "triangle", waveB: "sine", f1: 360, f2: 720, gainMul: 0.36, glideRoll: false };
+      case "identic": return { hz: noteHz, waveA: "sawtooth", waveB: "triangle", f1: 730, f2: 1090, gainMul: 0.34, glideRoll: true };
+      case "grav160": default: return { hz: 160, waveA: "sawtooth", waveB: "triangle", f1: 470, f2: 850, gainMul: 0.24, glideRoll: true };
+    }
+  }
+
+  function synthVoiceSegment(audio, syl, noteHz, durSec, isPause, isFirstSyl) {
+    if (durSec <= 0.012) return;
+    const cfg = isPause ? resolvePauseVoice(noteHz) : { hz: noteHz, waveA: "sawtooth", waveB: "triangle", f1: 730, f2: 1090, gainMul: 0.34, glideRoll: true };
+    if (!cfg) return;
+
+    const t0 = audio.currentTime;
+    const f0 = cfg.hz;
+    const peak = Math.max(0.001, app.volume * cfg.gainMul);
+    const env = audio.createGain();
+    
+    // Ajustare dinamică a envelopei în funcție de VocBpm
+    let atk = 0.03; 
+    let rel = 0.045;
+    if (app.vocBpm > 160) { atk = 0.005; rel = 0.01; }
+    else { atk = Math.min(0.03, durSec * 0.22); rel = Math.min(0.045, durSec * 0.25); }
+
+    env.gain.setValueAtTime(0.0001, t0);
+    env.gain.linearRampToValueAtTime(peak, t0 + atk);
+    env.gain.setValueAtTime(peak, t0 + Math.max(atk, durSec - rel));
+    env.gain.exponentialRampToValueAtTime(0.0001, t0 + durSec);
+
+    const oscA = audio.createOscillator();
+    const oscB = audio.createOscillator();
+    oscA.type = cfg.waveA; oscB.type = cfg.waveB;
+    oscA.frequency.setValueAtTime(f0, t0);
+    oscB.frequency.setValueAtTime(cfg.waveA === "sine" ? f0 : f0 * 1.004, t0);
+
+    if (syl === "ra" && isFirstSyl && cfg.glideRoll) {
+      const rDur = app.vocBpm > 160 ? 0.01 : Math.min(0.05, durSec * 0.45);
+      oscA.frequency.setValueAtTime(f0 * 0.85, t0);
+      oscA.frequency.linearRampToValueAtTime(f0 * 1.08, t0 + rDur * 0.5);
+      oscA.frequency.linearRampToValueAtTime(f0, t0 + rDur);
+    }
+
+    const f1 = audio.createBiquadFilter(); f1.type = "bandpass"; f1.frequency.value = cfg.f1; f1.Q.value = 4.5;
+    const f2 = audio.createBiquadFilter(); f2.type = "bandpass"; f2.frequency.value = cfg.f2; f2.Q.value = 5.5;
+    const f3 = audio.createBiquadFilter(); f3.type = "bandpass"; f3.frequency.value = 2440; f3.Q.value = 6.0;
+    const g1 = audio.createGain(); g1.gain.value = 1.0;
+    const g2 = audio.createGain(); g2.gain.value = 0.65;
+    const g3 = audio.createGain(); g3.gain.value = 0.25;
+
+    oscA.connect(f1); oscB.connect(f1); oscA.connect(f2); oscB.connect(f2); oscA.connect(f3); oscB.connect(f3);
+    f1.connect(g1); g1.connect(env); f2.connect(g2); g2.connect(env); f3.connect(g3); g3.connect(env);
+    env.connect(audio.destination);
+    oscA.start(t0); oscB.start(t0);
+    oscA.stop(t0 + durSec + 0.02); oscB.stop(t0 + durSec + 0.02);
+  }
+
+  function synthBeatTick(audio, isBarStart) {
+    if (!app.metronome) return;
+    const t0 = audio.currentTime;
+    const osc = audio.createOscillator();
+    const g = audio.createGain();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(isBarStart ? 1050 : 750, t0);
+    g.gain.setValueAtTime(Math.max(0.001, app.volume * 0.2), t0);
+    g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.03);
+    osc.connect(g); g.connect(audio.destination);
+    osc.start(t0); osc.stop(t0 + 0.035);
+  }
+
+  const waitMs = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+  function drawSylChips(list, activeIdx, isPause) {
+    const strip = document.getElementById("tpSylStrip");
+    strip.innerHTML = "";
+    list.forEach((txt, i) => {
+      const el = document.createElement("span");
+      el.className = `syl ${txt === "ra" ? "ra" : ""} ${i === activeIdx ? "now" : ""} ${isPause ? "pauza" : ""}`;
+      el.textContent = txt;
+      strip.appendChild(el);
+    });
+  }
+
+  // --- SOUL OF THE APP: setTeleprompterInfo ---
+  function setTeleprompterInfo(item, idx, sylObj, durMs) {
+    drawSylChips(sylObj.arr, -1, item.isPause);
+  }
+
+  function markRow(idx) {
+    const rows = document.querySelectorAll("#partituraBody tr");
+    const container = document.querySelector("#partituraBody")?.closest(".tbl-scroll");
+    rows.forEach((r, i) => {
+      const active = i === idx;
+      r.classList.toggle("playing-row", active);
+      if (active && container) {
+        const rowTop = r.offsetTop;
+        const rowBottom = rowTop + r.offsetHeight;
+        const viewTop = container.scrollTop;
+        const viewBottom = viewTop + container.clientHeight;
+        if (rowTop < viewTop) container.scrollTo({ top: Math.max(0, rowTop - 36), behavior: "smooth" });
+        else if (rowBottom > viewBottom) container.scrollTo({ top: Math.max(0, rowBottom - container.clientHeight + 8), behavior: "smooth" });
+      }
+    });
+  }
+
+  async function playItem(item, idx, modeOverride, startAbsTicks) {
+    const audio = await getAudioContext();
+    const mode = modeOverride || app.mode;
+    const isPause = item.isPause;
+    const sylObj = toSyllables(item.ticks);
+    
+    // DURATA TOTALĂ A PASULUI ESTE DATĂ DE SCORE BPM
+    const durMsTotal = toMsScore(item.ticks, app.scoreBpm);
+    
+    // DURATA FIECĂREI SILABE ESTE DATĂ DE VOC BPM
+    const durMsPerSyl = toMsPerSyllable(app.vocBpm);
+    
+    const noteHz = app.pitchMode === "fix220" ? 220 : midiHz(item.code);
+
+    app.activeIndex = idx;
+    setTeleprompterInfo(item, idx, sylObj, durMsTotal);
+    markRow(idx);
+
+    const tStart = performance.now();
+    let prevBeat = -1;
+
+    if (mode === "cursiv") {
+      drawSylChips(sylObj.arr, 0, isPause);
+      synthVoiceSegment(audio, sylObj.arr[0], noteHz, durMsTotal / 1000, isPause, true);
+
+      while (!app.stopFlag) {
+        const now = performance.now();
+        const elapsed = now - tStart;
+        const ratio = Math.min(1, elapsed / durMsTotal);
+        
+        // Metronomul bate la Score BPM
+        const curT = Math.min(item.ticks, Math.round(ratio * item.ticks));
+        const beatNow = Math.floor((startAbsTicks + curT) / PPQ_MIDI);
+        if (beatNow !== prevBeat) {
+          prevBeat = beatNow;
+          synthBeatTick(audio, beatNow % 4 === 0);
+        }
+        
+        // Iluminare fluidă în Cursiv
+        const activeSyl = Math.min(sylObj.arr.length - 1, Math.floor(ratio * sylObj.arr.length));
+        drawSylChips(sylObj.arr, activeSyl, isPause);
+
+        if (elapsed >= durMsTotal) break;
+        await waitMs(18);
+      }
+    } else {
+      // În mod silabisit, fiecare silabă are durata fixă dată de Voc BPM
+      let sylIndex = 0;
+      let nextSylTime = 0;
+
+      while (!app.stopFlag) {
+        const now = performance.now();
+        const elapsed = now - tStart;
+        const ratio = Math.min(1, elapsed / durMsTotal);
+        
+        // Metronomul bate la Score BPM
+        const curT = Math.min(item.ticks, Math.round(ratio * item.ticks));
+        const beatNow = Math.floor((startAbsTicks + curT) / PPQ_MIDI);
+        if (beatNow !== prevBeat) {
+          prevBeat = beatNow;
+          synthBeatTick(audio, beatNow % 4 === 0);
+        }
+
+        // Verificăm dacă e momentul să cântăm următoarea silabă
+        if (elapsed >= nextSylTime && sylIndex < sylObj.arr.length) {
+           drawSylChips(sylObj.arr, sylIndex, isPause);
+           let remainingInStep = durMsTotal - elapsed;
+           let sylDuration = Math.min(durMsPerSyl, remainingInStep);
+           
+           if (sylDuration > 10) {
+             synthVoiceSegment(audio, sylObj.arr[sylIndex], noteHz, sylDuration / 1000, isPause, sylIndex === 0);
+           }
+           
+           sylIndex++;
+           nextSylTime += durMsPerSyl;
+        }
+
+        if (elapsed >= durMsTotal) break;
+        await waitMs(15);
+      }
+    }
+  }
+
+  async function playFromIndex(startIndex) {
+    if (!app.items.length || app.playing) return;
+    if (startIndex < 0 || startIndex >= app.items.length) startIndex = 0;
+    await getAudioContext();
+    
+    app.playing = true;
+    app.stopFlag = false;
+    app.loopIteration = 1;
+
+    do {
+      let absTicks = 0;
+      for(let k=0; k<startIndex; k++) absTicks += app.items[k].ticks;
+      for (let i = startIndex; i < app.items.length; i++) {
+        if (app.stopFlag) break;
+        await playItem(app.items[i], i, null, absTicks);
+        absTicks += app.items[i].ticks;
+      }
+      if (app.stopFlag || !app.loop || !app.items.length) break;
+      app.loopIteration += 1;
+      startIndex = 0; 
+    } while (!app.stopFlag && app.loop);
+
+    app.playing = false;
+    app.stopFlag = false;
+  }
+
+  function stopPlayback() {
+    app.stopFlag = true;
+    app.playing = false;
+  }
+
+  function parseMidiBuffer(buf) {
+    const dv = new DataView(buf);
+    let p = 0;
+    const read4 = () => { let s = ""; for (let i = 0; i < 4; i++) s += String.fromCharCode(dv.getUint8(p++)); return s; };
+    const read32 = () => { const v = dv.getUint32(p); p += 4; return v; };
+    const read16 = () => { const v = dv.getUint16(p); p += 2; return v; };
+    const readVlq = () => { let v = 0; let b; do { b = dv.getUint8(p++); v = (v << 7) | (b & 0x7f); } while (b & 0x80); return v; };
+
+    if (read4() !== "MThd") throw new Error("Antet MThd lipsă.");
+    const hLen = read32(); const fmt = read16(); const nTracks = read16(); const div = read16();
+    p += Math.max(0, hLen - 6);
+    const ppq = (div & 0x8000) ? 480 : (div || 480);
+    const scale = PPQ_MIDI / ppq;
+    const notes = []; let bpmFound = null;
+
+    for (let tr = 0; tr < nTracks; tr++) {
+      if (p + 8 > dv.byteLength) break;
+      const cid = read4(); const clen = read32(); const end = p + clen;
+      if (cid !== "MTrk") { p = end; continue; }
+      let tick = 0; let runStatus = 0; const openMap = new Map();
+      while (p < end && p < dv.byteLength) {
+        tick += readVlq();
+        let st = dv.getUint8(p);
+        if (st < 0x80) { st = runStatus; } else { p++; if (st < 0xf0) runStatus = st; }
+        const evType = st & 0xf0;
+        if (evType === 0x90) {
+          const n = dv.getUint8(p++); const vel = dv.getUint8(p++);
+          if (vel > 0) { if (!openMap.has(n)) openMap.set(n, []); openMap.get(n).push(tick); }
+          else { const arr = openMap.get(n); if (arr && arr.length) { const sTick = arr.shift(); notes.push({ n, sTick, eTick: Math.max(sTick + 1, tick) }); } }
+        } else if (evType === 0x80) {
+          const n = dv.getUint8(p++); p++;
+          const arr = openMap.get(n); if (arr && arr.length) { const sTick = arr.shift(); notes.push({ n, sTick, eTick: Math.max(sTick + 1, tick) }); }
+        } else if (evType === 0xa0 || evType === 0xb0 || evType === 0xe0) { p += 2; }
+        else if (evType === 0xc0 || evType === 0xd0) { p += 1; }
+        else if (st === 0xff) {
+          const mType = dv.getUint8(p++); const mLen = readVlq();
+          if (mType === 0x51 && mLen === 3 && bpmFound === null) {
+            const mpqn = (dv.getUint8(p) << 16) | (dv.getUint8(p + 1) << 8) | dv.getUint8(p + 2);
+            if (mpqn > 0) bpmFound = Math.round(60000000 / mpqn);
+          }
+          p += mLen;
+        } else if (st === 0xf0 || st === 0xf7) { p += readVlq(); }
+      }
+      p = end;
+    }
+    notes.sort((a, b) => a.sTick - b.sTick || a.n - b.n);
+    const convTicks = (raw) => {
+      const scaled = raw * scale;
+      if (!app.quantizeMid) return Math.max(30, Math.round(scaled));
+      return Math.max(STEP_16, Math.round(scaled / STEP_16) * STEP_16);
+    };
+    const result = []; let cursor = 0;
+    for (const item of notes) {
+      if (item.sTick < cursor) continue;
+      const gap = item.sTick - cursor;
+      if (gap * scale >= (app.quantizeMid ? 90 : 30)) result.push(buildItem(0, convTicks(gap)));
+      result.push(buildItem(item.n, convTicks(item.eTick - item.sTick)));
+      cursor = item.eTick;
+    }
+    return { items: result, bpmFound, fmt };
+  }
+
+  function renderTable() {
+    const tbody = document.getElementById("partituraBody");
+    tbody.innerHTML = "";
+    let sumTicks = 0;
+    app.items.forEach((it, i) => {
+      sumTicks += it.ticks;
+      const syl = toSyllables(it.ticks);
+      const ms = toMsScore(it.ticks, app.scoreBpm);
+      const tr = document.createElement("tr");
+      if (i === app.activeIndex) tr.classList.add("playing-row");
+      tr.innerHTML = `
+        <td>${i + 1}</td>
+        <td><span class="tag ${it.isPause ? "tag-pauza" : "tag-nota"}">${codeLabel(it.code)}</span></td>
+        <td>${toFraction(it.ticks)}</td>
+        <td><strong>${fmt4(it.ticks)}</strong></td>
+        <td>${ms} ms</td>
+        <td>
+          <div style="font-size:0.72rem; color:var(--muted);">${syl.count} sil.</div>
+          <div style="max-width:220px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;" title="${syl.text}">${syl.text}</div>
+        </td>
+        <td>
+          <div class="btn-row" style="gap:4px;">
+            <button type="button" class="xs play-one-c" data-i="${i}">▶ Cursiv</button>
+            <button type="button" class="xs play-one-s" data-i="${i}">▶ Silabisit</button>
+          </div>
+        </td>
+        <td><button type="button" class="xs stop del-one" data-i="${i}">✕</button></td>
+      `;
+      tbody.appendChild(tr);
+    });
+    const totalSec = (toMsScore(sumTicks, app.scoreBpm) / 1000).toFixed(2);
+    document.getElementById("tableMeta").textContent = `${app.items.length} rânduri · ${fmt4(sumTicks)} ticăituri MIDI · ${totalSec} s`;
+    tbody.querySelectorAll(".play-one-c").forEach((b) => {
+      b.addEventListener("click", async () => {
+        stopPlayback(); await waitMs(25); app.stopFlag = false;
+        app.activeIndex = Number(b.dataset.i); markRow(app.activeIndex);
+        await playItem(app.items[app.activeIndex], app.activeIndex, "cursiv", 0);
+      });
+    });
+    tbody.querySelectorAll(".play-one-s").forEach((b) => {
+      b.addEventListener("click", async () => {
+        stopPlayback(); await waitMs(25); app.stopFlag = false;
+        app.activeIndex = Number(b.dataset.i); markRow(app.activeIndex);
+        await playItem(app.items[app.activeIndex], app.activeIndex, "silabisit", 0);
+      });
+    });
+    tbody.querySelectorAll(".del-one").forEach((b) => {
+      b.addEventListener("click", () => { app.items.splice(Number(b.dataset.i), 1); refreshAll(true); });
+    });
+  }
+
+  function refreshAll(syncEditor = false) {
+    renderTable();
+    if (syncEditor) document.getElementById("csvEditor").value = serializeToCsv();
+    if (app.items.length > 0) {
+      const idx = (app.activeIndex >= 0 && app.activeIndex < app.items.length) ? app.activeIndex : 0;
+      const first = app.items[idx];
+      const sylFirst = toSyllables(first.ticks);
+      setTeleprompterInfo(first, idx, sylFirst, toMsScore(first.ticks, app.scoreBpm));
+    } else {
+      document.getElementById("tpSylStrip").innerHTML = `<span style="color:var(--muted); font-size:0.84rem;">Niciun rând în partitură.</span>`;
+    }
+  }
+
+  // --- GESTIUNEA CELOR DOUĂ TEMPORI ---
+  const scoreBpmSlider = document.getElementById("scoreBpmSlider");
+  const scoreBpmNum = document.getElementById("scoreBpmNum");
+  const vocBpmSlider = document.getElementById("vocBpmSlider");
+  const vocBpmNum = document.getElementById("vocBpmNum");
+
+  function applyScoreBpm(val) {
+    const n = Math.max(20, Math.min(500, Math.round(Number(val) || 90)));
+    app.scoreBpm = n;
+    scoreBpmSlider.value = n;
+    scoreBpmNum.value = n;
+    renderTable();
+  }
+  
+  function applyVocBpm(val) {
+    const n = Math.max(20, Math.min(500, Math.round(Number(val) || 90)));
+    app.vocBpm = n;
+    vocBpmSlider.value = n;
+    vocBpmNum.value = n;
+  }
+
+  scoreBpmSlider.addEventListener("input", () => applyScoreBpm(scoreBpmSlider.value));
+  scoreBpmNum.addEventListener("change", () => applyScoreBpm(scoreBpmNum.value));
+  
+  vocBpmSlider.addEventListener("input", () => applyVocBpm(vocBpmSlider.value));
+  vocBpmNum.addEventListener("change", () => applyVocBpm(vocBpmNum.value));
+
+  document.getElementById("modeSel").addEventListener("change", (e) => { app.mode = e.target.value; });
+  document.getElementById("pitchSel").addEventListener("change", (e) => { app.pitchMode = e.target.value; });
+  document.getElementById("pauseSoundSel").addEventListener("change", (e) => { app.pauseSound = e.target.value; });
+  document.getElementById("volSlider").addEventListener("input", async (e) => { app.volume = Number(e.target.value) / 100; await getAudioContext(); });
+  document.getElementById("metroChk").addEventListener("change", (e) => { app.metronome = e.target.checked; });
+  document.getElementById("quantChk").addEventListener("change", (e) => { app.quantizeMid = e.target.checked; });
+
+  const loopChk = document.getElementById("loopChk");
+  const loopLabel = document.getElementById("loopLabel");
+  loopChk.addEventListener("change", (e) => { app.loop = e.target.checked; loopLabel.classList.toggle("active", app.loop); });
+
+  document.getElementById("btnClearEvents").addEventListener("click", () => { stopPlayback(); app.items = []; app.activeIndex = -1; refreshAll(true); });
+  document.getElementById("btnPlayAll").addEventListener("click", () => { stopPlayback(); app.activeIndex = 0; markRow(0); playFromIndex(0); });
+  document.getElementById("btnResume").addEventListener("click", () => { if (app.activeIndex < 0) app.activeIndex = 0; playFromIndex(app.activeIndex); });
+  document.getElementById("btnStopAll").addEventListener("click", () => { stopPlayback(); });
+  document.getElementById("btnPrev").addEventListener("click", () => {
+    stopPlayback();
+    if (app.activeIndex > 0) app.activeIndex--; else app.activeIndex = 0;
+    markRow(app.activeIndex); refreshAll(false);
+  });
+  document.getElementById("btnNext").addEventListener("click", () => {
+    stopPlayback();
+    if (app.activeIndex < app.items.length - 1) app.activeIndex++;
+    markRow(app.activeIndex); refreshAll(false);
+  });
+
+  document.getElementById("btnApplyCsvText").addEventListener("click", async () => {
+    await getAudioContext();
+    const parsed = parseCsvString(document.getElementById("csvEditor").value);
+    if (!parsed.length) { document.getElementById("statusMsg").textContent = "Textul CSV nu conține rânduri valide."; return; }
+    stopPlayback(); app.items = parsed; app.activeIndex = 0; refreshAll(true);
+    document.getElementById("statusMsg").textContent = `Aplicat ${parsed.length} rânduri din textul CSV.`;
+  });
+
+  document.getElementById("btnSaveCsv").addEventListener("click", () => {
+    const blob = new Blob([serializeToCsv()], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a"); link.href = url; link.download = `partitura-midi-ticuri-${app.scoreBpm}bpm.csv`; link.click();
+    URL.revokeObjectURL(url);
+  });
+
+  document.getElementById("btnPickCsv").addEventListener("click", () => document.getElementById("fileCsv").click());
+  document.getElementById("fileCsv").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    const txt = await f.text(); const parsed = parseCsvString(txt);
+    if (parsed.length) { stopPlayback(); app.items = parsed; app.activeIndex = 0; refreshAll(true); document.getElementById("statusMsg").textContent = `CSV încărcat: ${f.name} (${parsed.length} rânduri).`; }
+    e.target.value = "";
+  });
+
+  document.getElementById("btnPickMid").addEventListener("click", () => document.getElementById("fileMid").click());
+  document.getElementById("fileMid").addEventListener("change", async (e) => {
+    const f = e.target.files[0]; if (!f) return;
+    try {
+      const buf = await f.arrayBuffer(); const res = parseMidiBuffer(buf);
+      stopPlayback(); app.items = res.items; app.activeIndex = 0;
+      if (res.bpmFound) applyScoreBpm(res.bpmFound);
+      refreshAll(true);
+      document.getElementById("statusMsg").textContent = `MIDI încărcat: ${f.name} (Format ${res.fmt}) · ${res.items.length} evenimente pe 1920 ticăituri MIDI/măsură.`;
+    } catch (err) { document.getElementById("statusMsg").textContent = `Eroare .MID: ${err.message}`; }
+    e.target.value = "";
+  });
+
+  const modal = document.getElementById("examplesModal");
+  const exPreview = document.getElementById("exampleCsvPreview");
+  function openExamplesModal() { exPreview.value = EXAMPLES[app.currentExampleKey] || EXAMPLES["pauze"]; modal.classList.add("open"); }
+  function closeExamplesModal() { modal.classList.remove("open"); }
+  document.getElementById("btnOpenExamples").addEventListener("click", openExamplesModal);
+  document.getElementById("btnOpenExamples2").addEventListener("click", openExamplesModal);
+  document.getElementById("btnCloseModal").addEventListener("click", closeExamplesModal);
+  modal.addEventListener("click", (e) => { if (e.target === modal) closeExamplesModal(); });
+  document.querySelectorAll(".ex-pick").forEach((btn) => {
+    btn.addEventListener("click", () => { app.currentExampleKey = btn.dataset.ex; exPreview.value = EXAMPLES[btn.dataset.ex] || EXAMPLES["pauze"]; });
+  });
+  document.getElementById("btnUseExample").addEventListener("click", () => {
+    const parsed = parseCsvString(exPreview.value);
+    if (parsed.length) { stopPlayback(); app.items = parsed; app.activeIndex = 0; refreshAll(true); document.getElementById("statusMsg").textContent = `Încărcat exemplul „${app.currentExampleKey}” (${parsed.length} rânduri).`; }
+    closeExamplesModal();
+  });
+
+  app.items = parseCsvString(EXAMPLES["pauze"]);
+  refreshAll(true);
+})();
+</script>
+</body>
+</html>
