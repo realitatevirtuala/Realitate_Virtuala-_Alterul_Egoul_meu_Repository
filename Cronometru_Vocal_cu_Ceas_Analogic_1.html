@@ -1,0 +1,932 @@
+<!DOCTYPE html>
+<html lang="ro">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cronometru Vocal Dual Tempo cu Ceas Analogic și Bară 999</title>
+  <style>
+    body {
+      font-family: system-ui, -apple-system, sans-serif;
+      background: #121212;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      background: #1e1e1e;
+      padding: 28px;
+      border-radius: 16px;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.4);
+      max-width: 520px;
+      width: 100%;
+      text-align: center;
+    }
+    h2 {
+      margin: 0 0 16px;
+      font-size: 1.35rem;
+    }
+    .stage-row {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 24px;
+      margin-bottom: 12px;
+      flex-wrap: wrap;
+    }
+    .clock-wrapper {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    .analog-clock {
+      width: 210px;
+      height: 210px;
+      border-radius: 50%;
+      background: radial-gradient(circle at center, #111827 66%, #0b0f19 100%);
+      border: 4px solid #374151;
+      position: relative;
+      box-shadow: inset 0 0 16px rgba(0,0,0,0.7), 0 4px 14px rgba(0,0,0,0.35);
+    }
+    .sec-tick {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 2px;
+      height: 100%;
+      margin-left: -1px;
+      pointer-events: none;
+    }
+    .sec-tick::before {
+      content: '';
+      display: block;
+      width: 2px;
+      height: 5px;
+      background: rgba(156, 163, 175, 0.55);
+      margin: 3px auto 0;
+      border-radius: 1px;
+    }
+    .sec-tick.five-sec::before {
+      width: 3px;
+      height: 9px;
+      background: #e5e7eb;
+    }
+    .clock-number {
+      position: absolute;
+      width: 24px;
+      height: 24px;
+      margin-left: -12px;
+      margin-top: -12px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 0.85rem;
+      font-weight: 700;
+      color: #e5e7eb;
+      pointer-events: none;
+      user-select: none;
+    }
+    .hand {
+      position: absolute;
+      left: 50%;
+      bottom: 50%;
+      transform-origin: 50% 100%;
+      border-radius: 4px;
+      transform: translateX(-50%) rotate(0deg);
+    }
+    .hand-hour {
+      width: 5px;
+      height: 52px;
+      background: #f9fafb;
+      z-index: 2;
+    }
+    .hand-minute {
+      width: 3.5px;
+      height: 74px;
+      background: #60a5fa;
+      z-index: 3;
+    }
+    .hand-second {
+      width: 2px;
+      height: 86px;
+      background: #4ade80;
+      z-index: 4;
+    }
+    .clock-center {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      width: 11px;
+      height: 11px;
+      background: #4ade80;
+      border: 2px solid #111827;
+      border-radius: 50%;
+      transform: translate(-50%, -50%);
+      z-index: 5;
+    }
+
+    /* Bară lungă de 999: indicații în stânga, bară la mijloc, săgeată orientată spre gradații în dreapta */
+    .scale-999-box {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 6px;
+      user-select: none;
+    }
+    .scale-caption {
+      font-size: 0.78rem;
+      font-weight: 700;
+      color: #9ca3af;
+      font-variant-numeric: tabular-nums;
+    }
+    .scale-track-area {
+      position: relative;
+      height: 210px;
+      width: 78px;
+      display: flex;
+      align-items: stretch;
+      justify-content: flex-start;
+    }
+    .scale-labels {
+      position: relative;
+      width: 34px;
+      height: 100%;
+      font-size: 0.7rem;
+      color: #9ca3af;
+      font-variant-numeric: tabular-nums;
+      margin-right: 4px;
+    }
+    .scale-label-item {
+      position: absolute;
+      right: 0;
+      transform: translateY(-50%);
+      line-height: 1;
+    }
+    .scale-bar {
+      position: relative;
+      width: 18px;
+      height: 100%;
+      border-radius: 9px;
+      background: #111827;
+      border: 2px solid #374151;
+      overflow: hidden;
+      box-sizing: border-box;
+    }
+    .scale-fill-top {
+      position: absolute;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 0%;
+      background: linear-gradient(180deg, rgba(59, 130, 246, 0.35), rgba(74, 222, 128, 0.55));
+      transition: height 0.08s linear;
+    }
+    .scale-grad {
+      position: absolute;
+      left: 0;
+      height: 1px;
+      background: rgba(209, 213, 219, 0.45);
+      pointer-events: none;
+    }
+    .scale-grad.major {
+      width: 100%;
+      height: 2px;
+      background: #e5e7eb;
+    }
+    .scale-grad.minor {
+      width: 55%;
+    }
+    .arrow-pointer {
+      position: absolute;
+      right: 2px;
+      top: 0%;
+      transform: translateY(-50%);
+      width: 0;
+      height: 0;
+      border-top: 8px solid transparent;
+      border-bottom: 8px solid transparent;
+      border-right: 14px solid #4ade80;
+      filter: drop-shadow(0 0 6px rgba(74, 222, 128, 0.55));
+      transition: top 0.08s linear;
+      z-index: 3;
+    }
+
+    .elapsed-time {
+      margin-top: 8px;
+      font-size: 0.95rem;
+      font-variant-numeric: tabular-nums;
+      color: #9ca3af;
+    }
+    .time-summary {
+      margin-top: 8px;
+      padding: 8px 12px;
+      border-radius: 8px;
+      background: #111827;
+      border: 1px solid #2d3748;
+      font-size: 0.86rem;
+      color: #d1d5db;
+      font-variant-numeric: tabular-nums;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    .time-summary strong {
+      color: #93c5fd;
+    }
+    .clock-mode-switch {
+      display: flex;
+      gap: 6px;
+      margin-top: 10px;
+      background: #111827;
+      padding: 4px;
+      border-radius: 8px;
+      border: 1px solid #374151;
+    }
+    .clock-mode-btn {
+      padding: 6px 12px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      border-radius: 6px;
+      background: transparent;
+      color: #9ca3af;
+      cursor: pointer;
+      transition: background 0.15s, color 0.15s;
+    }
+    .clock-mode-btn.active {
+      background: #3b82f6;
+      color: #ffffff;
+    }
+    .display {
+      font-size: 3.5rem;
+      font-weight: bold;
+      margin: 6px 0 4px;
+      color: #4ade80;
+      line-height: 1.1;
+    }
+    .word-preview {
+      font-size: 1.15rem;
+      font-weight: 600;
+      color: #93c5fd;
+      min-height: 1.5rem;
+      margin-bottom: 10px;
+      word-break: break-word;
+    }
+    .tempo-status {
+      font-size: 1rem;
+      color: #9ca3af;
+      margin-bottom: 16px;
+    }
+    .controls, .settings {
+      display: flex;
+      gap: 10px;
+      justify-content: center;
+      margin-bottom: 14px;
+      flex-wrap: wrap;
+    }
+    button {
+      padding: 12px 18px;
+      font-size: 1rem;
+      font-weight: 600;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: opacity 0.2s;
+    }
+    button:hover { opacity: 0.9; }
+    .btn-start { background: #22c55e; color: #000; }
+    .btn-stop { background: #ef4444; color: #fff; }
+    .btn-reset { background: #4b5563; color: #fff; }
+    .btn-tempo { background: #3b82f6; color: #fff; flex: 1; min-width: 190px; }
+    .btn-tick-toggle {
+      background: #22c55e;
+      color: #000;
+      padding: 12px 14px;
+      font-size: 0.92rem;
+    }
+    .btn-tick-toggle.muted {
+      background: #374151;
+      color: #d1d5db;
+    }
+    .input-group {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      font-size: 0.85rem;
+      color: #d1d5db;
+    }
+    input[type="number"], input[type="time"] {
+      padding: 8px;
+      margin-top: 5px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #111827;
+      color: #fff;
+      text-align: center;
+      font-size: 0.95rem;
+    }
+    input[type="number"] {
+      width: 76px;
+    }
+    input[type="time"] {
+      width: 128px;
+      font-variant-numeric: tabular-nums;
+    }
+    .voice-control {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      margin-bottom: 14px;
+      font-size: 0.9rem;
+      color: #d1d5db;
+      text-align: left;
+    }
+    .voice-header {
+      width: 100%;
+      display: flex;
+      justify-content: space-between;
+      margin-bottom: 6px;
+    }
+    select {
+      width: 100%;
+      padding: 9px 10px;
+      border-radius: 6px;
+      border: 1px solid #374151;
+      background: #111827;
+      color: #fff;
+      font-size: 0.95rem;
+      cursor: pointer;
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: #4ade80;
+      cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+
+<div class="card">
+  <h2>Cronometru Vocal cu Ceas Analogic</h2>
+
+  <div class="stage-row">
+    <div class="clock-wrapper">
+      <div class="analog-clock" id="analogClock" aria-label="Ceas analogic cu orar, minutar, secundar și cifrele 1-12">
+        <div class="hand hand-hour" id="hourHand"></div>
+        <div class="hand hand-minute" id="minuteHand"></div>
+        <div class="hand hand-second" id="secondHand"></div>
+        <div class="clock-center"></div>
+      </div>
+    </div>
+
+    <div class="scale-999-box" aria-label="Bară de progres de la 999 la 0 cu săgeată descendentă">
+      <div class="scale-caption" id="scalePositionLabel">0 / 999</div>
+      <div class="scale-track-area">
+        <div class="scale-labels" id="scaleLabels"></div>
+        <div class="scale-bar" id="scaleBar">
+          <div class="scale-fill-top" id="scaleFillTop"></div>
+        </div>
+        <div class="arrow-pointer" id="scaleArrow" title="Poziție curentă (sus 999 → jos 0)"></div>
+      </div>
+      <div class="scale-caption">999 ↑ / 0 ↓</div>
+    </div>
+  </div>
+
+  <div class="clock-wrapper">
+    <div class="elapsed-time" id="elapsedTime">Oră ceas (independent): 00:00:00</div>
+    <div class="time-summary">
+      <div>Timp de start: <strong id="startTimeDisplay">00:00:00</strong></div>
+      <div>Timp de start + 999s (+16.65 min): <strong id="plus999Display">00:16:39</strong></div>
+    </div>
+    <div class="clock-mode-switch" role="group" aria-label="Mod sincronizare ceas">
+      <button type="button" class="clock-mode-btn active" id="modeIndependentBtn" onclick="setClockMode('independent')">
+        Ceas independent
+      </button>
+      <button type="button" class="clock-mode-btn" id="modeLocalBtn" onclick="setClockMode('local')">
+        Sincronizat ora locală
+      </button>
+    </div>
+  </div>
+
+  <div class="display" id="counter">0</div>
+  <div class="word-preview" id="wordPreview">—</div>
+  <div class="tempo-status" id="tempoLabel">Tempo Activ: Tempo 1 — 60 BPM (1.00s)</div>
+
+  <div class="settings">
+    <div class="input-group">
+      <label for="tempo1">Tempo 1 (BPM)</label>
+      <input type="number" id="tempo1" value="60" step="1" min="30" max="300" oninput="updateDisplay()">
+    </div>
+    <div class="input-group">
+      <label for="tempo2">Tempo 2 (BPM)</label>
+      <input type="number" id="tempo2" value="130" step="1" min="30" max="300" oninput="updateDisplay()">
+    </div>
+    <div class="input-group">
+      <label for="limit">Limită (0=∞)</label>
+      <input type="number" id="limit" value="0" min="0">
+    </div>
+    <div class="input-group">
+      <label for="startTime">Timp de start (HH:MM:SS)</label>
+      <input type="time" id="startTime" value="00:00:00" step="1" oninput="handleManualStartTimeChange()">
+    </div>
+  </div>
+
+  <div class="voice-control">
+    <label for="voiceSelect" style="margin-bottom: 6px;">Voce română</label>
+    <select id="voiceSelect">
+      <option value="">Implicită sistem (ro-RO)</option>
+    </select>
+  </div>
+
+  <div class="voice-control">
+    <div class="voice-header">
+      <label for="voiceRate">Viteză vocală</label>
+      <span id="voiceRateValue">2.5x</span>
+    </div>
+    <input type="range" id="voiceRate" min="0.5" max="6.0" step="0.1" value="2.5" oninput="updateVoiceRateLabel()">
+  </div>
+
+  <div class="controls">
+    <button class="btn-tempo" id="toggleTempoBtn" onclick="switchTempo()">Schimbă Tempo (1 ↔ 2)</button>
+    <button type="button" class="btn-tick-toggle" id="tickMuteBtn" onclick="toggleTickMute()" title="Activează sau amuțește țăcăneala">
+      Țăcăneală: Activă
+    </button>
+  </div>
+
+  <div class="controls">
+    <button class="btn-start" onclick="startTimer()">Start</button>
+    <button class="btn-stop" onclick="stopTimer()">Stop</button>
+    <button class="btn-reset" onclick="resetTimer()">Reset</button>
+  </div>
+</div>
+
+<script>
+  const DIGIT_WORDS = [
+    'zero',
+    'unu',
+    'doi',
+    'trei',
+    'patru',
+    'cinci',
+    'șase',
+    'șapte',
+    'opt',
+    'nouă'
+  ];
+
+  const NUMBER_WORDS = Array.from({ length: 1000 }, (_, i) =>
+    String(i)
+      .padStart(3, '0')
+      .split('')
+      .map((ch) => DIGIT_WORDS[Number(ch)])
+      .join('')
+  );
+
+  const MAX_SCALE_VALUE = 999;
+
+  let count = 0;
+  let timerId = null;
+  let activeTempo = 1; // 1 or 2
+  let audioCtx = null;
+  let tickMuted = false;
+  let availableRoVoices = [];
+  let clockMode = 'independent'; // 'independent' | 'local'
+  let localIntervalId = null;
+  let syncedStartSeconds = null;
+  let syncedBaseTimestampMs = null;
+  let wakeLockSentinel = null;
+
+  async function requestWakeLock() {
+    if (!('wakeLock' in navigator) || typeof navigator.wakeLock.request !== 'function') {
+      return;
+    }
+    if (document.visibilityState !== 'visible') {
+      return;
+    }
+    if (wakeLockSentinel && !wakeLockSentinel.released) {
+      return;
+    }
+    try {
+      wakeLockSentinel = await navigator.wakeLock.request('screen');
+      wakeLockSentinel.addEventListener('release', () => {
+        wakeLockSentinel = null;
+      });
+    } catch (_) {
+      wakeLockSentinel = null;
+    }
+  }
+
+  async function releaseWakeLock() {
+    if (wakeLockSentinel && !wakeLockSentinel.released) {
+      try {
+        await wakeLockSentinel.release();
+      } catch (_) {}
+    }
+    wakeLockSentinel = null;
+  }
+
+  function initClockDial() {
+    const clock = document.getElementById('analogClock');
+    const center = 105;
+    const numberRadius = 78;
+
+    for (let s = 0; s < 60; s++) {
+      const tickEl = document.createElement('div');
+      tickEl.className = s % 5 === 0 ? 'sec-tick five-sec' : 'sec-tick';
+      tickEl.style.transform = `rotate(${s * 6}deg)`;
+      clock.appendChild(tickEl);
+    }
+
+    for (let num = 1; num <= 12; num++) {
+      const angleRad = ((num * 30) - 90) * (Math.PI / 180);
+      const x = center + numberRadius * Math.cos(angleRad);
+      const y = center + numberRadius * Math.sin(angleRad);
+
+      const numEl = document.createElement('div');
+      numEl.className = 'clock-number';
+      numEl.style.left = `${x}px`;
+      numEl.style.top = `${y}px`;
+      numEl.textContent = num;
+      clock.appendChild(numEl);
+    }
+  }
+
+  function initScale999() {
+    const scaleBar = document.getElementById('scaleBar');
+    const scaleLabels = document.getElementById('scaleLabels');
+
+    const step = 25;
+    for (let v = 0; v <= 1000; v += step) {
+      const clampedVal = Math.min(MAX_SCALE_VALUE, v);
+      const ratioFromTop = 1 - (clampedVal / MAX_SCALE_VALUE);
+      const pct = ratioFromTop * 100;
+
+      const grad = document.createElement('div');
+      const isMajor = v === 0 || v === 250 || v === 500 || v === 750 || v === 1000;
+      grad.className = isMajor ? 'scale-grad major' : 'scale-grad minor';
+      grad.style.top = `${pct}%`;
+      scaleBar.appendChild(grad);
+
+      if (isMajor) {
+        const lbl = document.createElement('div');
+        lbl.className = 'scale-label-item';
+        lbl.style.top = `${pct}%`;
+        lbl.textContent = clampedVal;
+        scaleLabels.appendChild(lbl);
+      }
+    }
+  }
+
+  function updateScale999(currentCount) {
+    const cycleStep = currentCount % (MAX_SCALE_VALUE + 1);
+    const ratio = cycleStep / MAX_SCALE_VALUE;
+    const topPct = ratio * 100;
+
+    document.getElementById('scaleArrow').style.top = `${topPct}%`;
+    document.getElementById('scaleFillTop').style.height = `${topPct}%`;
+    document.getElementById('scalePositionLabel').innerText = `${cycleStep} / ${MAX_SCALE_VALUE}`;
+  }
+
+  function formatHms(totalSeconds) {
+    const daySec = ((totalSeconds % 86400) + 86400) % 86400;
+    const hh = String(Math.floor(daySec / 3600)).padStart(2, '0');
+    const mm = String(Math.floor((daySec % 3600) / 60)).padStart(2, '0');
+    const ss = String(Math.floor(daySec % 60)).padStart(2, '0');
+    return `${hh}:${mm}:${ss}`;
+  }
+
+  function formatStartPlus999(startSeconds) {
+    const targetTotal = startSeconds + 999;
+    const dayRollovers = Math.floor(targetTotal / 86400);
+    const suffix = dayRollovers > 0 ? ` (+${dayRollovers}z)` : '';
+    return `${formatHms(targetTotal)}${suffix}`;
+  }
+
+  function parseInputStartSeconds() {
+    const val = document.getElementById('startTime').value || '00:00:00';
+    const parts = val.split(':');
+    const hours = parseInt(parts[0] || '0', 10);
+    const minutes = parseInt(parts[1] || '0', 10);
+    const seconds = parseInt(parts[2] || '0', 10);
+    const safeH = isNaN(hours) ? 0 : Math.max(0, Math.min(23, hours));
+    const safeM = isNaN(minutes) ? 0 : Math.max(0, Math.min(59, minutes));
+    const safeS = isNaN(seconds) ? 0 : Math.max(0, Math.min(59, seconds));
+    return safeH * 3600 + safeM * 60 + safeS;
+  }
+
+  function setStartTimeInputFromSeconds(totalSeconds) {
+    document.getElementById('startTime').value = formatHms(totalSeconds);
+  }
+
+  function captureLocalStartNow() {
+    const now = new Date();
+    const secOfDay = now.getHours() * 3600 + now.getMinutes() * 60 + now.getSeconds();
+    syncedStartSeconds = secOfDay;
+    syncedBaseTimestampMs = now.getTime();
+    setStartTimeInputFromSeconds(secOfDay);
+    return secOfDay;
+  }
+
+  function handleManualStartTimeChange() {
+    if (clockMode === 'local') {
+      syncedStartSeconds = parseInputStartSeconds();
+      syncedBaseTimestampMs = Date.now();
+    }
+    updateDisplay();
+  }
+
+  function getActiveStartSeconds() {
+    if (clockMode === 'local') {
+      if (syncedStartSeconds === null) {
+        return captureLocalStartNow();
+      }
+      return syncedStartSeconds;
+    }
+    return parseInputStartSeconds();
+  }
+
+  function renderClockFromTotalSeconds(totalSeconds, labelPrefix) {
+    const sec = totalSeconds % 60;
+    const min = (totalSeconds / 60) % 60;
+    const hr = (totalSeconds / 3600) % 12;
+
+    const secDeg = sec * 6;
+    const minDeg = min * 6;
+    const hrDeg = hr * 30;
+
+    document.getElementById('secondHand').style.transform = `translateX(-50%) rotate(${secDeg}deg)`;
+    document.getElementById('minuteHand').style.transform = `translateX(-50%) rotate(${minDeg}deg)`;
+    document.getElementById('hourHand').style.transform = `translateX(-50%) rotate(${hrDeg}deg)`;
+
+    document.getElementById('elapsedTime').innerText = `${labelPrefix}: ${formatHms(totalSeconds)}`;
+  }
+
+  function updateTimeSummary() {
+    const startSec = getActiveStartSeconds();
+    document.getElementById('startTimeDisplay').innerText = formatHms(startSec);
+    document.getElementById('plus999Display').innerText = formatStartPlus999(startSec);
+  }
+
+  function updateClockHands() {
+    updateTimeSummary();
+    if (clockMode === 'local') {
+      const baseStart = getActiveStartSeconds();
+      const elapsedSec = syncedBaseTimestampMs !== null
+        ? Math.floor((Date.now() - syncedBaseTimestampMs) / 1000)
+        : 0;
+      renderClockFromTotalSeconds(baseStart + Math.max(0, elapsedSec), 'Ora locală');
+    } else {
+      renderClockFromTotalSeconds(parseInputStartSeconds() + count, 'Oră ceas (independent)');
+    }
+  }
+
+  function setClockMode(mode) {
+    clockMode = mode;
+    document.getElementById('modeIndependentBtn').classList.toggle('active', mode === 'independent');
+    document.getElementById('modeLocalBtn').classList.toggle('active', mode === 'local');
+
+    if (localIntervalId !== null) {
+      clearInterval(localIntervalId);
+      localIntervalId = null;
+    }
+
+    if (mode === 'local') {
+      captureLocalStartNow();
+      updateClockHands();
+      localIntervalId = setInterval(updateClockHands, 250);
+    } else {
+      syncedStartSeconds = null;
+      syncedBaseTimestampMs = null;
+      updateClockHands();
+    }
+  }
+
+  function populateVoices() {
+    if (!('speechSynthesis' in window)) return;
+    const select = document.getElementById('voiceSelect');
+    const previousURI = select.value;
+
+    const allVoices = window.speechSynthesis.getVoices() || [];
+    availableRoVoices = allVoices.filter(v => v.lang && v.lang.toLowerCase().startsWith('ro'));
+
+    select.innerHTML = '<option value="">Implicită sistem (ro-RO)</option>';
+
+    availableRoVoices.forEach((voice) => {
+      const option = document.createElement('option');
+      option.value = voice.voiceURI;
+      const tag = voice.localService ? 'local' : 'online';
+      option.textContent = `${voice.name} (${voice.lang}, ${tag})`;
+      select.appendChild(option);
+    });
+
+    if (previousURI && availableRoVoices.some(v => v.voiceURI === previousURI)) {
+      select.value = previousURI;
+    } else if (availableRoVoices.length > 0) {
+      const localVoice = availableRoVoices.find(v => v.localService);
+      select.value = (localVoice || availableRoVoices[0]).voiceURI;
+    }
+  }
+
+  function getSelectedVoice() {
+    const uri = document.getElementById('voiceSelect').value;
+    if (!uri) return null;
+    return availableRoVoices.find(v => v.voiceURI === uri) || null;
+  }
+
+  function getNumberWord(n) {
+    if (n <= 0) return '—';
+    const index = n % NUMBER_WORDS.length;
+    return NUMBER_WORDS[index];
+  }
+
+  function ensureAudioContext() {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    if (!AudioContextClass) return null;
+    if (!audioCtx) {
+      audioCtx = new AudioContextClass();
+    }
+    if (audioCtx.state === 'suspended') {
+      audioCtx.resume();
+    }
+    return audioCtx;
+  }
+
+  function updateTickMuteButton() {
+    const btn = document.getElementById('tickMuteBtn');
+    if (tickMuted) {
+      btn.textContent = 'Țăcăneală: Mută';
+      btn.classList.add('muted');
+    } else {
+      btn.textContent = 'Țăcăneală: Activă';
+      btn.classList.remove('muted');
+    }
+  }
+
+  function toggleTickMute() {
+    tickMuted = !tickMuted;
+    if (!tickMuted) {
+      ensureAudioContext();
+    }
+    updateTickMuteButton();
+  }
+
+  function playTickSound() {
+    if (tickMuted) return;
+    const ctx = ensureAudioContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const duration = 0.03;
+    const freq = activeTempo === 1 ? 880 : 1175;
+
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(freq, now);
+
+    gain.gain.setValueAtTime(0.0001, now);
+    gain.gain.exponentialRampToValueAtTime(0.2, now + 0.003);
+    gain.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + duration + 0.005);
+  }
+
+  function getVoiceRate() {
+    const rate = parseFloat(document.getElementById('voiceRate').value);
+    return isNaN(rate) ? 2.5 : rate;
+  }
+
+  function updateVoiceRateLabel() {
+    document.getElementById('voiceRateValue').innerText = `${getVoiceRate().toFixed(1)}x`;
+  }
+
+  function speak(text) {
+    if (!('speechSynthesis' in window)) return;
+    if (window.speechSynthesis.speaking) {
+      window.speechSynthesis.cancel();
+    }
+    const utterance = new SpeechSynthesisUtterance(text.toString());
+    const chosenVoice = getSelectedVoice();
+    if (chosenVoice) {
+      utterance.voice = chosenVoice;
+    }
+    utterance.lang = 'ro-RO';
+    utterance.rate = getVoiceRate();
+    window.speechSynthesis.speak(utterance);
+  }
+
+  function getActiveBpm() {
+    const raw = activeTempo === 1
+      ? parseFloat(document.getElementById('tempo1').value)
+      : parseFloat(document.getElementById('tempo2').value);
+    if (isNaN(raw) || raw < 30 || raw > 300) {
+      return 60;
+    }
+    return raw;
+  }
+
+  function getCurrentDelay() {
+    return (60 / getActiveBpm()) * 1000;
+  }
+
+  function updateDisplay() {
+    document.getElementById('counter').innerText = count;
+    document.getElementById('wordPreview').innerText = getNumberWord(count);
+    updateClockHands();
+    updateScale999(count);
+    const bpm = getActiveBpm();
+    const sec = (getCurrentDelay() / 1000).toFixed(2);
+    document.getElementById('tempoLabel').innerText = `Tempo Activ: Tempo ${activeTempo} — ${bpm} BPM (${sec}s)`;
+  }
+
+  function tick() {
+    const limit = parseInt(document.getElementById('limit').value, 10);
+    count++;
+    const word = getNumberWord(count);
+    updateDisplay();
+    playTickSound();
+    speak(word);
+
+    if (limit > 0 && count >= limit) {
+      clearTimeout(timerId);
+      timerId = null;
+      releaseWakeLock();
+      return;
+    }
+
+    timerId = setTimeout(tick, getCurrentDelay());
+  }
+
+  function startTimer() {
+    if (timerId !== null) return;
+    if (clockMode === 'local' && count === 0) {
+      captureLocalStartNow();
+    }
+    populateVoices();
+    if (!tickMuted) {
+      ensureAudioContext();
+    }
+    requestWakeLock();
+    updateDisplay();
+    timerId = setTimeout(tick, getCurrentDelay());
+  }
+
+  function stopTimer(cancelSpeech = true) {
+    clearTimeout(timerId);
+    timerId = null;
+    releaseWakeLock();
+    if (cancelSpeech && 'speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+    }
+  }
+
+  function resetTimer() {
+    stopTimer(true);
+    count = 0;
+    if (clockMode === 'local') {
+      captureLocalStartNow();
+    }
+    updateDisplay();
+  }
+
+  function switchTempo() {
+    activeTempo = activeTempo === 1 ? 2 : 1;
+    updateDisplay();
+    if (timerId !== null) {
+      clearTimeout(timerId);
+      timerId = setTimeout(tick, getCurrentDelay());
+    }
+  }
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && timerId !== null) {
+      requestWakeLock();
+    }
+  });
+
+  window.addEventListener('pagehide', () => {
+    releaseWakeLock();
+  });
+
+  initClockDial();
+  initScale999();
+  updateTickMuteButton();
+  updateDisplay();
+  populateVoices();
+  if ('speechSynthesis' in window) {
+    window.speechSynthesis.onvoiceschanged = populateVoices;
+  }
+</script>
+
+</body>
+</html>
